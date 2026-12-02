@@ -313,7 +313,7 @@ export function routeMoney(g: Game, al: Airline, r: Route, pax: number[], flown 
   const perPax = (2.2 + 0.0035 * r.dist) * pl;
   const service = (pax[0] + pax[1] * 2.6 + pax[2] * 5.5) * perPax + rev * commission;
   const k = costFactor(year);
-  return { rev: rev + (r.subEnd > g.week ? r.sub : 0), fuel: fuel * k, maint: maint * k, fees: fees * k, service: service * k, hours };
+  return { rev: rev + (r.subEnd > g.week && hours > 0 ? r.sub : 0), fuel: fuel * k, maint: maint * k, fees: fees * k, service: service * k, hours };
 }
 
 /** Crews a plane needs, and what small planes' crews earn less. */

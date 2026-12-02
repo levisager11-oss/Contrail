@@ -464,8 +464,9 @@ export function stationCosts(g: Game, al: Airline): number {
     seen.add(r.b);
   }
   let c = 0;
-  for (const i of seen) c += 120 * airportClass(CITIES[i], year) * pl;
-  for (const b of al.bases) c += 250 * airportClass(CITIES[b], year) * pl;
+  for (const i of seen) c += 90 * airportClass(CITIES[i], year) * pl;
+  // The home airport's office is part of the general overhead; further bases cost extra.
+  for (const b of al.bases) if (b !== al.hub) c += 250 * airportClass(CITIES[b], year) * pl;
   return c * TUNE.costs;
 }
 
