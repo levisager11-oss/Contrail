@@ -458,7 +458,7 @@ function fleetWeek(g: Game, al: Airline, r: Rng): void {
       al.rep = Math.max(0, al.rep - (2.4 * p.out) / Math.max(4, al.planes.length));
       if (al.id === 0) {
         g.flags.breakdowns = (g.flags.breakdowns || 0) + 1;
-        addNews(g, "bad", `A ${t.name} (no. ${p.id}) broke down: flights were cancelled, repairs cost $${Math.round(c).toLocaleString("en-US")}.`, `Eine ${t.name} (Nr. ${p.id}) hatte eine Panne: Flüge fielen aus, die Reparatur kostete ${Math.round(c).toLocaleString("de-CH")} $.`);
+        addNews(g, "bad", `Your ${t.name} (no. ${p.id}) broke down: flights were cancelled, repairs cost $${Math.round(c).toLocaleString("en-US")}.`, `Deine ${t.name} (Nr. ${p.id}) hatte eine Panne: Flüge fielen aus, die Reparatur kostete ${Math.round(c).toLocaleString("de-CH")} $.`);
       }
     }
   }

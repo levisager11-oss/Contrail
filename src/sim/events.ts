@@ -313,7 +313,7 @@ const CARDS: Record<string, CardDef> = {
   fault: {
     icon: "plane",
     title: ["A crack in the tail", "Ein Riss im Leitwerk"],
-    text: (_g, d) => { const t = PLANE[d.t]; return [`Mechanics found a crack on one of your ${t.name}s. The maker says it is probably harmless. You have ${d.n} of them.`, `Mechaniker haben an einer deiner ${t.name} einen Riss gefunden. Der Hersteller hält ihn für wahrscheinlich harmlos. Du hast ${d.n} davon.`]; },
+    text: (_g, d) => { const t = PLANE[d.t]; return [`Mechanics found a crack on one of your ${t.name} planes. The maker says it is probably harmless. You have ${d.n} of them.`, `Mechaniker haben an einer deiner ${t.name} einen Riss gefunden. Der Hersteller hält ihn für wahrscheinlich harmlos. Du hast ${d.n} davon.`]; },
     make: (g, me, r) => {
       const fly = me.planes.filter((p) => p.ready <= g.week);
       if (fly.length < 2) return null;
@@ -435,7 +435,7 @@ const CARDS: Record<string, CardDef> = {
   bargain: {
     icon: "plane",
     title: ["A plane going cheap", "Ein Flugzeug zum Sonderpreis"],
-    text: (g, d) => { const t = PLANE[d.t]; const u = usd(d.price); return [`An airline in trouble must sell a ${t.name}, ${Math.round((g.week - d.born) / 52)} years old, today. Price: ${u[0]}, well under its worth.`, `Eine Airline in Not muss heute eine ${t.name} verkaufen, ${Math.round((g.week - d.born) / 52)} Jahre alt. Preis: ${u[1]}, klar unter Wert.`]; },
+    text: (g, d) => { const t = PLANE[d.t]; const u = usd(d.price); return [`An airline in trouble must sell its ${t.name}, ${Math.round((g.week - d.born) / 52)} years old, today. Price: ${u[0]}, well under its worth.`, `Eine Airline in Not muss heute eine ${t.name} verkaufen, ${Math.round((g.week - d.born) / 52)} Jahre alt. Preis: ${u[1]}, klar unter Wert.`]; },
     make: (g, me, r) => {
       if (!g.used.length) return null;
       const o = r.pick(g.used);
