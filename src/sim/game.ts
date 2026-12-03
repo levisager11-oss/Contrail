@@ -639,8 +639,9 @@ export function tick(g: Game): void {
     g.era = era;
     g.fx.push({ t: "era", d: era });
   }
-  checkGoals(g);
+  // The end comes first, so the badges for finishing are seen by the check below.
   if (!g.over && g.week >= g.end) g.over = { why: "end", w: g.week };
+  checkGoals(g);
 }
 
 function takeoverCheck(g: Game): void {

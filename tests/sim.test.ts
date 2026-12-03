@@ -240,6 +240,9 @@ describe("the daily challenge", () => {
     runBot(a, "careful");
     expect(a.over).toBeTruthy();
     expect(yearOf(a.over!.w) - y0).toBeLessThanOrEqual(10);
+    // Finishing is a badge of its own, and it is given in the very week the game ends.
+    if (a.over!.why === "end") expect(a.flags["a:daily-done"]).toBe(a.over!.w);
+    expect(a.over!.why).toBe("end");
   }, 60_000);
 });
 

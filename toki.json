@@ -192,8 +192,8 @@
       "id": "full-house",
       "name": "Full house",
       "name_de": "Ausgebucht",
-      "description": "Fill 95% of the seats across your airline in a month.",
-      "description_de": "Fülle in einem Monat 95% aller Sitze deiner Airline.",
+      "description": "Fill 90% of the seats across your airline in a month.",
+      "description_de": "Fülle in einem Monat 90% aller Sitze deiner Airline.",
       "icon": "💺"
     },
     {

@@ -206,6 +206,8 @@ function enter(g: Game): void {
   S.ui.focus = { lon: 0, lat: 0, t: -1 };
   focusCity(hub, 3.2);
   if (g.over) S.ui.overlays.push({ k: "over" });
+  // Badges earned earlier are named again: Toki skips the ones it has and catches up on any it missed.
+  if (g.mode !== "sandbox") for (const k of Object.keys(g.flags)) if (k.startsWith("a:")) tokiAch(k.slice(2));
   refreshLook();
   persist();
   emit();
@@ -400,6 +402,22 @@ export function initStore(): void {
         botStep(g, style);
         tick(g);
         g.fx = [];
+      }
+      S.ui.eraShown = g.era;
+      refreshLook();
+      emit();
+    },
+    /** Like bot(), but with everything the running game does each week (scores, badges, saving). */
+    live(weeks: number, style: "careful" | "greedy" | "idle" = "careful") {
+      const g = S.g;
+      if (!g) return;
+      for (let i = 0; i < weeks && !g.over; i++) {
+        botStep(g, style);
+        tick(g);
+        const me = player(g);
+        if (me.planes.length > (g.flags.maxFleet || 0)) g.flags.maxFleet = me.planes.length;
+        if (g.fx.length || g.over) handleFx(g);
+        S.ui.overlays = S.ui.overlays.filter((o) => o.k === "over");
       }
       S.ui.eraShown = g.era;
       refreshLook();
