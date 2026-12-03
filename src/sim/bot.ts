@@ -5,8 +5,9 @@ import { PLANE, listPrice, weeklyHours, type PlaneType } from "./planes";
 import { baseDemand, dist, forecast, tripHours } from "./market";
 import {
   borrow, canFly, closeRoute, creditLimit, findRoute, leaseRate, onSale, openRoute, orderPlane, player, repay, sellPlane, setJob,
-  tick, defaultLayout, baseCost, openBase, overhaul, overhaulCost,
+  tick, defaultLayout, baseCost, openBase, overhaul, overhaulCost, routeGuess,
 } from "./game";
+export { routeGuess };
 import { resolveCard } from "./events";
 import { type Airline, type Game, type Plane, type Route, yearOf } from "./types";
 
@@ -38,25 +39,8 @@ export function bestRouteFor(g: Game, al: Airline, t: PlaneType, plane?: Plane):
   }
   cands.sort((x, y) => y.s - x.s);
   for (const c of cands.slice(0, 14)) {
-    const [x, y] = c.a < c.b ? [c.a, c.b] : [c.b, c.a];
-    const route: Route = { id: -1, a: x, b: y, dist: dist(x, y), fare: [1, 1, 1], open: g.week, last: { dem: [0, 0, 0], pax: [0, 0, 0], cap: [0, 0, 0], legs: 0, rev: 0, cost: 0, share: 0, rivals: 0 }, hist: [], acc: 0, sub: 0, subEnd: 0 };
-    const p: Plane = plane ?? { id: -1, t: t.id, born: g.week, cond: 1, own: true, lease: 0, leaseEnd: 0, lay: defaultLayout(t, year), cabin: g.week, jobs: [], ready: 0, down: 0, lastCheck: g.week, due: 0, out: 0 };
-    const rtMax = Math.floor(weeklyHours(t) / tripHours(t, route.dist));
-    if (rtMax < 1) continue;
-    const old = p.jobs;
-    al.routes.push(route);
-    if (!plane) al.planes.push(p);
-    for (const rt of [rtMax, Math.max(1, Math.round(rtMax * 0.6))]) {
-      p.jobs = [{ r: -1, rt }];
-      for (const f of [0.8, 1, 1.25]) {
-        route.fare = [f, f, f];
-        const pr = forecast(g, al, route).profit;
-        if (!best || pr > best.profit) best = { a: c.a, b: c.b, profit: pr, rt };
-      }
-    }
-    p.jobs = old;
-    al.routes.pop();
-    if (!plane) al.planes.pop();
+    const e = routeGuess(g, al, t, c.a, c.b, plane);
+    if (e && (!best || e.profit > best.profit)) best = { a: c.a, b: c.b, profit: e.profit, rt: e.rt };
   }
   return best;
 }

@@ -107,7 +107,7 @@ function OverOverlay() {
         <p>{text}</p>
         {why === "end" ? <div class="final-score"><small>{g.mode === "sandbox" ? T("Company value", "Firmenwert") : T("Your score", "Deine Punkte")}</small><b class="num">{g.mode === "sandbox" ? money(me.value) : int(score)}</b>
           {g.mode !== "sandbox" ? <small>{T(`${money(me.value)} company value × ${pct(me.pct)} yours, in thousands`, `${money(me.value)} Firmenwert × ${pct(me.pct)} dein Anteil, in Tausend`)}</small> : null}</div> : null}
-        {plan ? <p class="line small">{T("Today's twist", "Der Dreh von heute")}: {TT(TWISTS[plan.twist])}{S.save.dailyBest[0] === g.day ? <> · {T("Your best today", "Dein Bestes heute")}: <b class="num">{int(S.save.dailyBest[1])}</b></> : null}</p> : null}
+        {plan ? <p class="line small">{T("Today's twist", "Der Dreh von heute")}: {TT(TWISTS[plan.twist])}{S.save.dailyBest[0] === g.day ? <> · <span style="white-space:nowrap">{T("Your best today", "Dein Bestes heute")}: <b class="num">{int(S.save.dailyBest[1])}</b></span></> : null}</p> : null}
         {years.length > 1 ? <><p class="kicker">{T("Company value through the years", "Firmenwert über die Jahre")}</p><Chart kind="line" data={years.map((y) => y.value)} height={90} labels={years.map((y, i) => (i === 0 || i === years.length - 1 || ERA_YEARS.includes(y.y as any) ? String(y.y) : ""))} fmt={money} /></> : null}
         <div class="stats">
           <div class="stat"><div class="stat-l">{T("Guests carried", "Gäste befördert")}</div><div class="stat-v num">{num(pax)}</div></div>

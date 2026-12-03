@@ -11,7 +11,7 @@ import { Btn, Icon } from "./bits";
 import { Menu, Setup } from "./menu";
 import { SheetHost } from "./sheets";
 import { Overlays } from "./overlays";
-import { cityName, reachable } from "../play";
+import { cityName, reachable, pickGuess } from "../play";
 
 let map: WorldMap | null = null;
 export const theMap = () => map;
@@ -125,7 +125,7 @@ function Play() {
       </div>
       {S.ui.pick ? (
         <div class="pickbar" role="status">
-          <p><b>{T("New route", "Neue Strecke")}</b> · {cityName(S.ui.pick.from)}: {T("tap a ringed city", "tippe eine Stadt mit Ring an")}</p>
+          <p><b>{T("New route", "Neue Strecke")}</b> · {cityName(S.ui.pick.from)}: {T("tap a ringed city", "tippe eine Stadt mit Ring an")}.{pickHint(S.ui.pick.from)}</p>
           <Btn small onClick={() => { S.ui.pick = null; emit(); }}>{T("Cancel", "Abbrechen")}</Btn>
         </div>
       ) : null}
@@ -147,6 +147,15 @@ function Play() {
       <Overlays />
     </div>
   );
+}
+
+/** Which ringed cities pay: said in the bar while a route is being picked. */
+function pickHint(from: number): string {
+  if (!S.g) return "";
+  const all = [...pickGuess(S.g, from)].sort((x, y) => y[1] - x[1]);
+  if (!all.length) return "";
+  if (all[0][1] <= 0) return T(" No city here would earn money with your free plane.", " Mit deinem freien Flugzeug bringt hier keine Stadt Geld.");
+  return T(` Green rings earn money; best: ${cityName(all[0][0])}.`, ` Grüne Ringe bringen Geld; am besten: ${cityName(all[0][0])}.`);
 }
 
 function tapCity(i: number): void {
@@ -207,7 +216,7 @@ export function App() {
     m.sel = playing ? S.ui.sel : {};
     m.labels = S.save.set.labels;
     m.drift = !playing;
-    m.pick = playing && S.ui.pick && S.g ? { from: S.ui.pick.from, ok: reachable(S.g, S.ui.pick.from) } : null;
+    m.pick = playing && S.ui.pick && S.g ? { from: S.ui.pick.from, ok: reachable(S.g, S.ui.pick.from), good: new Set([...pickGuess(S.g, S.ui.pick.from)].filter((x) => x[1] > 0).map((x) => x[0])) } : null;
     const w = window.innerWidth, h = window.innerHeight;
     const inset = { left: 0, right: 0, top: playing ? 50 : 0, bottom: playing ? 56 : 0 };
     const el = document.querySelector(".sheet, .menu-card") as HTMLElement | null;

@@ -150,7 +150,7 @@ export interface MapState {
   era: number;
   rivalsOn: boolean;
   /** Choosing a destination: where from, and which cities can be reached */
-  pick: null | { from: number; ok: Set<number> };
+  pick: null | { from: number; ok: Set<number>; good?: Set<number> };
   sel: { city?: number; route?: number };
   labels: boolean;
   /** Speed of the planes: 0 when paused */
@@ -731,10 +731,16 @@ export class WorldMap {
       c.globalAlpha = dim ? 0.25 : 1;
       const isHub = !!me && me.bases.includes(d.i);
       if (pick && pick.ok.has(d.i)) {
+        // A thick green ring: the planners expect a free plane to earn money there.
+        const good = !!pick.good && pick.good.has(d.i);
         c.beginPath();
         c.arc(d.x, d.y, d.r + 5, 0, TAU);
-        c.strokeStyle = L.route;
-        c.lineWidth = 2;
+        if (good) {
+          c.fillStyle = "#2fae6640";
+          c.fill();
+        }
+        c.strokeStyle = good ? "#2fae66" : L.route;
+        c.lineWidth = good ? 3.5 : pick.good ? 1.5 : 2;
         c.stroke();
       }
       if (d.i === this.state.sel.city || (pick && pick.from === d.i)) {

@@ -3,7 +3,7 @@ import { CITIES, CITY } from "./cities";
 import { baseRate, END_YEAR, eraOf, fuelBase, priceLevel } from "./econ";
 import { Rng } from "./rng";
 import { PLANE, PLANES, listPrice, seatsOf, weeklyHours, type Layout, type PlaneType } from "./planes";
-import { airportClass, crewCost, dist, fits, headOffice, maxTrips, planeAge, runMarkets, tripHours, TUNE, weekRevenue } from "./market";
+import { airportClass, crewCost, dist, fits, forecast, headOffice, maxTrips, planeAge, runMarkets, tripHours, TUNE, weekRevenue } from "./market";
 import {
   type Airline, type Card, type Difficulty, type Game, type Mode, type News, type Options, type Period, type Plane, type Route,
   emptyCosts, emptyWeek, monthOf, sumCosts, weekOfYear, woy, yearOf,
@@ -89,16 +89,83 @@ export function newGame(o: NewGame): Game {
   };
   const me = makeAirline(0, o.name || "Contrail", (o.code || o.name || "CT").replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "CT", o.color, o.color2 ?? "#ffffff", hub, cash);
   const st = starterType(year);
-  const first = makePlane(me, st, start - 52 * Math.min(8, Math.max(2, year - st.from)), start, true, defaultLayout(st, year));
+  const first = makePlane(me, st, start - 52 * Math.min(4, Math.max(2, year - st.from)), start, true, defaultLayout(st, year));
   first.cond = 0.82;
+  first.cabin = start;
   first.lastCheck = start - 52 * 2;
   me.planes.push(first);
   g.airlines.push(me);
   initRivals(g);
+  fitStarter(g, me, first, year, start);
   refreshUsed(g, true);
   if (g.opt.events) startStory(g);
   for (const al of g.airlines) al.value = companyValue(g, al);
   return g;
+}
+
+/** What a plane of a type could do from the home city: the best week's earnings on one new route (before its own cost), and on how many of the cities in reach it would earn at all. */
+function fromHome(g: Game, me: Airline, t: PlaneType, plane?: Plane): { best: number; share: number } {
+  let best = -Infinity, n = 0, plus = 0;
+  for (let c = 0; c < CITIES.length; c++) {
+    if (c === me.hub || canFly(g, t, me.hub, c) !== "ok") continue;
+    const e = routeGuess(g, me, t, me.hub, c, plane);
+    if (!e) continue;
+    n++;
+    if (e.profit > 0) plus++;
+    if (e.profit > best) best = e.profit;
+  }
+  return { best, share: n ? plus / n : 0 };
+}
+
+/**
+ * The first plane has to be able to earn its keep from home, and on more than one lucky route. In some
+ * years the smallest type cannot (an old turboprop against the jets of 1970): then the airline starts
+ * with the cheapest type that can.
+ */
+function fitStarter(g: Game, me: Airline, first: Plane, year: number, start: number): void {
+  const good = (t: PlaneType, v: { best: number; share: number }) => v.best > 0.6 * leaseRate(g, t) && v.share >= 0.4;
+  const now = fromHome(g, me, PLANE[first.t], first);
+  if (good(PLANE[first.t], now)) return;
+  const types = PLANES.filter((p) => p.from <= year - 1 && p.to >= year - 6 && p.kind !== "sst" && p.id !== first.t).sort((a, b) => listPrice(a, year) - listPrice(b, year)).slice(0, 8);
+  let pick: PlaneType | null = null, top = now.share + (now.best > 0 ? 0.001 : 0);
+  for (const t of types) {
+    const v = fromHome(g, me, t);
+    if (good(t, v)) { pick = t; break; }
+    if (v.best > 0 && v.share > top) { top = v.share; pick = t; }
+  }
+  if (!pick) return;
+  first.t = pick.id;
+  first.born = start - 52 * Math.min(4, Math.max(2, year - pick.from));
+  first.lay = defaultLayout(pick, year);
+}
+
+/**
+ * What one plane of a type would earn in a week on a route it does not fly yet (before the plane's own
+ * cost): the best of a few fares and flight counts, the way the planners would set it up.
+ */
+export function routeGuess(g: Game, al: Airline, t: PlaneType, a: number, b: number, plane?: Plane): { profit: number; rt: number; fare: number } | null {
+  const year = yearOf(g.week);
+  const [x, y] = a < b ? [a, b] : [b, a];
+  const route: Route = { id: -1, a: x, b: y, dist: dist(x, y), fare: [1, 1, 1], open: g.week, last: { dem: [0, 0, 0], pax: [0, 0, 0], cap: [0, 0, 0], legs: 0, rev: 0, cost: 0, share: 0, rivals: 0 }, hist: [], acc: 0, sub: 0, subEnd: 0 };
+  const p: Plane = plane ?? { id: -1, t: t.id, born: g.week, cond: 1, own: true, lease: 0, leaseEnd: 0, lay: defaultLayout(t, year), cabin: g.week, jobs: [], ready: 0, down: 0, lastCheck: g.week, due: 0, out: 0 };
+  const rtMax = Math.floor(weeklyHours(t) / tripHours(t, route.dist));
+  if (rtMax < 1) return null;
+  let best: { profit: number; rt: number; fare: number } | null = null;
+  const old = p.jobs;
+  al.routes.push(route);
+  if (!plane) al.planes.push(p);
+  for (const rt of [rtMax, Math.max(1, Math.round(rtMax * 0.6))]) {
+    p.jobs = [{ r: -1, rt }];
+    for (const f of [0.8, 1, 1.25]) {
+      route.fare = [f, f, f];
+      const pr = forecast(g, al, route).profit;
+      if (!best || pr > best.profit) best = { profit: pr, rt, fare: f };
+    }
+  }
+  p.jobs = old;
+  al.routes.pop();
+  if (!plane) al.planes.pop();
+  return best;
 }
 
 // ---------- Looking things up ----------

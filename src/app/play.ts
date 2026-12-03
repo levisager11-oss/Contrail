@@ -1,5 +1,6 @@
 // What the buttons do: small steps between the interface and the simulation.
 import { CITIES } from "../sim/cities";
+import { routeGuess as guessRoute, leaseRate as leaseOf } from "../sim/game";
 import { PLANE, weeklyHours, seatsOf, type PlaneType } from "../sim/planes";
 import { baseDemand, dist, forecast, maxTrips, tripHours, hoursUsed, airportClass, fits, demandNow, type Forecast } from "../sim/market";
 import { canFly, findRoute, openRoute, player, setJob, starterType, slotCost, defaultLayout, type Res } from "../sim/game";
@@ -64,6 +65,29 @@ export function reachable(g: Game, from: number): Set<number> {
     if (!inNet && !mine.has(c.i)) continue;
     if (types.some((t) => canFly(g, t, from, c.i) === "ok")) out.add(c.i);
   }
+  return out;
+}
+
+let guessKey = "", guessVal = new Map<number, number>();
+/** What a free plane would earn a week on each city a new route could go to (the planners' guess, after a lease if a plane must be added). */
+export function pickGuess(g: Game, from: number): Map<number, number> {
+  const me = player(g);
+  const key = `${g.seed}|${from}|${Math.floor(g.week / 4)}|${me.routes.length}|${me.planes.length}`;
+  if (key === guessKey) return guessVal;
+  guessKey = key;
+  const out = new Map<number, number>();
+  const idle = me.planes.find((p) => !p.jobs.length);
+  const types = idle ? [PLANE[idle.t]] : fleetTypes(g).slice(-2);
+  for (const c of reachable(g, from)) {
+    let best = -Infinity;
+    for (const t of types) {
+      if (canFly(g, t, from, c) !== "ok") continue;
+      const e = guessRoute(g, me, t, from, c, idle);
+      if (e) best = Math.max(best, e.profit - (idle ? 0 : leaseOf(g, t)));
+    }
+    if (best > -Infinity) out.set(c, best);
+  }
+  guessVal = out;
   return out;
 }
 
