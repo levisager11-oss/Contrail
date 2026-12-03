@@ -1,0 +1,292 @@
+{
+  "title": "Contrail",
+  "slug": "contrail",
+  "description": "Build an airline from one propeller plane in 1955 into a world network by 2040. Draw routes between 150 real cities on a world map, buy, lease and refit planes, set fares for economy, business and first, and watch your planes fly them live. Borrow, sign fuel contracts, go public. Answer oil shocks, strikes, storms and booms. Up to five rival airlines open routes against you and undercut your prices. The whole look changes with the era: a travel poster in the fifties, neon in the eighties, glass in the future. Three modes: Career (1955 to 2040, your part of the company's value is your score), Sandbox (any start year, plenty of money) and the Daily challenge (the same start for everyone, ten years, best value wins). Time runs live with pause and three speeds; everything works while paused. Made for phones as much as for big screens. English and German.",
+  "description_de": "Baue aus einem Propellerflugzeug im Jahr 1955 bis 2040 ein weltweites Netz. Zeichne Strecken zwischen 150 echten Städten auf der Weltkarte, kaufe, lease und rüste Flugzeuge um, lege Preise für Economy, Business und First fest und sieh deinen Flugzeugen live beim Fliegen zu. Nimm Kredite auf, schliesse Treibstoffverträge, geh an die Börse. Reagiere auf Ölschocks, Streiks, Stürme und Boomjahre. Bis zu fünf Konkurrenten eröffnen Strecken gegen dich und unterbieten deine Preise. Das ganze Aussehen wechselt mit der Epoche: Reiseplakat in den Fünfzigern, Neon in den Achtzigern, Glas in der Zukunft. Drei Modi: Karriere (1955 bis 2040, dein Anteil am Firmenwert ist deine Punktzahl), Sandkasten (beliebiges Startjahr, viel Geld) und die tägliche Aufgabe (gleicher Start für alle, zehn Jahre, bester Wert gewinnt). Die Zeit läuft live, mit Pause und drei Tempi; alles geht auch in der Pause. Für Handys genauso gemacht wie für grosse Bildschirme. Deutsch und Englisch.",
+  "controls": "Tap a city, then “New route” and a second city. Drag the map, pinch or scroll to zoom. The bar at the bottom opens routes, fleet, money, rivals and more. Top right: pause and speed. Keyboard: Space pauses, 1 to 3 set the speed, Esc closes a panel.",
+  "controls_de": "Tippe auf eine Stadt, dann auf „Neue Strecke“ und eine zweite Stadt. Karte ziehen, mit zwei Fingern oder dem Mausrad zoomen. Die Leiste unten öffnet Strecken, Flotte, Geld, Konkurrenz und mehr. Oben rechts: Pause und Tempo. Tastatur: Leertaste pausiert, 1 bis 3 wählen das Tempo, Esc schliesst ein Fenster.",
+  "category": "strategy",
+  "engine": "TypeScript",
+  "version": "1.0",
+  "update_title": "Contrail takes off",
+  "notes": [
+    "Build an airline from 1955 to 2040 on a map of the real world",
+    "Buy, lease and refit planes, set fares, borrow money and go public",
+    "Rival airlines, oil shocks, strikes and booms",
+    "The look changes with every era",
+    "Career, Sandbox and a Daily challenge",
+    "English and German, made for phones and big screens"
+  ],
+  "score_order": "high",
+  "score_format": "points",
+  "folder": "dist",
+  "cover_image": "toki/cover.png",
+  "screenshots": [
+    "toki/shot1.png",
+    "toki/shot2.png",
+    "toki/shot3.png",
+    "toki/shot4.png"
+  ],
+  "achievements": [
+    {
+      "id": "first-route",
+      "name": "Cleared for take-off",
+      "name_de": "Startfreigabe",
+      "description": "Fly your first route.",
+      "description_de": "Fliege deine erste Strecke.",
+      "icon": "🛫"
+    },
+    {
+      "id": "ten-routes",
+      "name": "A proper network",
+      "name_de": "Ein richtiges Netz",
+      "description": "Fly ten routes at the same time.",
+      "description_de": "Fliege zehn Strecken gleichzeitig.",
+      "icon": "🗺️"
+    },
+    {
+      "id": "fifty-routes",
+      "name": "Lines all over the map",
+      "name_de": "Linien über die ganze Karte",
+      "description": "Fly fifty routes at the same time.",
+      "description_de": "Fliege fünfzig Strecken gleichzeitig.",
+      "icon": "🕸️"
+    },
+    {
+      "id": "first-jet",
+      "name": "Jet set",
+      "name_de": "Jetset",
+      "description": "Put your first jet into service.",
+      "description_de": "Nimm deinen ersten Jet in Betrieb.",
+      "icon": "💨"
+    },
+    {
+      "id": "ocean-hop",
+      "name": "Across the pond",
+      "name_de": "Über den grossen Teich",
+      "description": "Open a route longer than 5,000 km.",
+      "description_de": "Eröffne eine Strecke über 5000 km.",
+      "icon": "🌊"
+    },
+    {
+      "id": "world-wide",
+      "name": "Seven parts of the world",
+      "name_de": "Sieben Erdteile",
+      "description": "Fly to every part of the world at once.",
+      "description_de": "Fliege gleichzeitig in jeden Erdteil.",
+      "icon": "🌍"
+    },
+    {
+      "id": "fleet-10",
+      "name": "Ten tails",
+      "name_de": "Zehn Leitwerke",
+      "description": "Have ten planes.",
+      "description_de": "Besitze zehn Flugzeuge.",
+      "icon": "✈️"
+    },
+    {
+      "id": "fleet-50",
+      "name": "Fifty tails",
+      "name_de": "Fünfzig Leitwerke",
+      "description": "Have fifty planes.",
+      "description_de": "Besitze fünfzig Flugzeuge.",
+      "icon": "🛩️"
+    },
+    {
+      "id": "pax-1m",
+      "name": "A million guests",
+      "name_de": "Eine Million Gäste",
+      "description": "Carry one million passengers in one game.",
+      "description_de": "Befördere in einem Spiel eine Million Passagiere.",
+      "icon": "🧳"
+    },
+    {
+      "id": "pax-100m",
+      "name": "A hundred million guests",
+      "name_de": "Hundert Millionen Gäste",
+      "description": "Carry 100 million passengers in one game.",
+      "description_de": "Befördere in einem Spiel 100 Millionen Passagiere.",
+      "icon": "🎫"
+    },
+    {
+      "id": "value-100m",
+      "name": "Nine figures",
+      "name_de": "Neun Stellen",
+      "description": "Reach a company value of $100 million.",
+      "description_de": "Erreiche einen Firmenwert von 100 Millionen Dollar.",
+      "icon": "💰"
+    },
+    {
+      "id": "value-1b",
+      "name": "The billion-dollar airline",
+      "name_de": "Die Milliarden-Airline",
+      "description": "Reach a company value of $1 billion.",
+      "description_de": "Erreiche einen Firmenwert von 1 Milliarde Dollar.",
+      "icon": "🏦"
+    },
+    {
+      "id": "value-20b",
+      "name": "Queen of the skies",
+      "name_de": "Königin der Lüfte",
+      "description": "Reach a company value of $20 billion.",
+      "description_de": "Erreiche einen Firmenwert von 20 Milliarden Dollar.",
+      "icon": "👑"
+    },
+    {
+      "id": "went-public",
+      "name": "Ring the bell",
+      "name_de": "Die Glocke läuten",
+      "description": "Take your airline public.",
+      "description_de": "Bring deine Airline an die Börse.",
+      "icon": "🔔"
+    },
+    {
+      "id": "merger",
+      "name": "Merger",
+      "name_de": "Fusion",
+      "description": "Buy a rival airline.",
+      "description_de": "Kaufe eine rivalisierende Airline.",
+      "icon": "🤝"
+    },
+    {
+      "id": "number-one",
+      "name": "Number one",
+      "name_de": "Die Nummer eins",
+      "description": "Be the most valuable airline in a game with rivals.",
+      "description_de": "Sei die wertvollste Airline in einem Spiel mit Rivalen.",
+      "icon": "🥇"
+    },
+    {
+      "id": "second-base",
+      "name": "A second home",
+      "name_de": "Ein zweites Zuhause",
+      "description": "Open a second base.",
+      "description_de": "Eröffne eine zweite Basis.",
+      "icon": "🏠"
+    },
+    {
+      "id": "hub-king",
+      "name": "Hub and spoke",
+      "name_de": "Nabe und Speichen",
+      "description": "Fly 15 routes from one city.",
+      "description_de": "Fliege 15 Strecken ab einer Stadt.",
+      "icon": "⭐"
+    },
+    {
+      "id": "supersonic",
+      "name": "Faster than sound",
+      "name_de": "Schneller als der Schall",
+      "description": "Put a supersonic plane into service.",
+      "description_de": "Nimm ein Überschallflugzeug in Betrieb.",
+      "icon": "🚀"
+    },
+    {
+      "id": "clean-skies",
+      "name": "Clean skies",
+      "name_de": "Sauberer Himmel",
+      "description": "Have ten electric or hydrogen planes.",
+      "description_de": "Besitze zehn Elektro- oder Wasserstoffflugzeuge.",
+      "icon": "🌱"
+    },
+    {
+      "id": "full-house",
+      "name": "Full house",
+      "name_de": "Ausgebucht",
+      "description": "Fill 95% of the seats across your airline in a month.",
+      "description_de": "Fülle in einem Monat 95% aller Sitze deiner Airline.",
+      "icon": "💺"
+    },
+    {
+      "id": "good-timing",
+      "name": "Good timing",
+      "name_de": "Gutes Timing",
+      "description": "Hold a fuel contract when an oil shock hits.",
+      "description_de": "Halte einen Treibstoffvertrag, wenn ein Ölschock kommt.",
+      "icon": "⛽"
+    },
+    {
+      "id": "comeback",
+      "name": "Back from the brink",
+      "name_de": "Zurück vom Abgrund",
+      "description": "Take the rescue loan and later finish a year with a profit.",
+      "description_de": "Nimm den Rettungskredit und schliesse später ein Jahr mit Gewinn ab.",
+      "icon": "🛟"
+    },
+    {
+      "id": "debt-free",
+      "name": "Owe nothing",
+      "name_de": "Nichts schuldig",
+      "description": "Have 20 planes, all owned, and no debt.",
+      "description_de": "Besitze 20 Flugzeuge, alle gekauft, und habe keine Schulden.",
+      "icon": "🧾"
+    },
+    {
+      "id": "neon-nights",
+      "name": "Neon nights",
+      "name_de": "Neonnächte",
+      "description": "Lead your airline from the fifties into the eighties.",
+      "description_de": "Führe deine Airline von den Fünfzigern in die Achtziger.",
+      "icon": "🌃"
+    },
+    {
+      "id": "career-done",
+      "name": "Eighty-five years aloft",
+      "name_de": "Fünfundachtzig Jahre in der Luft",
+      "description": "Finish a career in 2040.",
+      "description_de": "Beende eine Karriere im Jahr 2040.",
+      "icon": "🏁"
+    },
+    {
+      "id": "hard-done",
+      "name": "The hard way",
+      "name_de": "Auf die harte Tour",
+      "description": "Finish a career on Hard.",
+      "description_de": "Beende eine Karriere auf Schwer.",
+      "icon": "🦅"
+    },
+    {
+      "id": "daily-done",
+      "name": "Today's flight plan",
+      "name_de": "Der Flugplan von heute",
+      "description": "Finish a daily challenge.",
+      "description_de": "Beende eine Tagesaufgabe.",
+      "icon": "📅"
+    }
+  ],
+  "boards": [
+    {
+      "id": "",
+      "name": "Career",
+      "name_de": "Karriere"
+    },
+    {
+      "id": "daily",
+      "name": "Daily challenge",
+      "name_de": "Tägliche Aufgabe",
+      "score_order": "high",
+      "score_format": "points",
+      "day_list": true
+    },
+    {
+      "id": "hard",
+      "name": "Career on hard",
+      "name_de": "Karriere auf schwer",
+      "score_order": "high",
+      "score_format": "points"
+    },
+    {
+      "id": "passengers",
+      "name": "Passengers carried (thousands)",
+      "name_de": "Passagiere (in Tausend)",
+      "score_order": "high",
+      "score_format": "points"
+    },
+    {
+      "id": "fleet",
+      "name": "Biggest fleet",
+      "name_de": "Grösste Flotte",
+      "score_order": "high",
+      "score_format": "points"
+    }
+  ]
+}
