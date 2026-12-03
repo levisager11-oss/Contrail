@@ -2,10 +2,10 @@
 import { CITIES } from "./cities";
 import { priceLevel } from "./econ";
 import { PLANE, listPrice, weeklyHours, type PlaneType } from "./planes";
-import { baseDemand, dist, forecast, maxTrips, tripHours } from "./market";
+import { baseDemand, dist, forecast, tripHours } from "./market";
 import {
-  borrow, canFly, canPay, closeRoute, creditLimit, findRoute, leaseRate, onSale, openRoute, orderPlane, player, repay, sellPlane, setFare, setJob,
-  signFuel, tick, defaultLayout, baseCost, openBase,
+  borrow, canFly, closeRoute, creditLimit, findRoute, leaseRate, onSale, openRoute, orderPlane, player, repay, sellPlane, setJob,
+  tick, defaultLayout, baseCost, openBase,
 } from "./game";
 import { resolveCard } from "./events";
 import { type Airline, type Game, type Plane, type Route, yearOf } from "./types";
@@ -127,7 +127,6 @@ export function botStep(g: Game, style: Style): void {
     borrow(g, me, Math.min(creditLimit(g, me) * 0.7 - me.debt, price * 0.3));
     res = orderPlane(g, me, best.t.id, "lease");
   } else if (me.cash - buffer > leaseRate(g, best.t) * 20) res = orderPlane(g, me, best.t.id, "lease");
-  void canPay; void maxTrips; void signFuel; void setFare;
 }
 
 export function runBot(g: Game, style: Style, onYear?: (g: Game, year: number) => void, until = 9999): Game {
