@@ -686,12 +686,12 @@ function CharterSheet() {
   const when = (c: { from: number; to: number }) => `${dateOf(c.from)} – ${dateOf(c.to)}`;
   return (
     <Frame title={T("Charter offers", "Charterangebote")} sub={T("Holiday flights for tour operators", "Ferienflüge für Reiseveranstalter")} icon="money">
-      <Note>{T("A free plane flies holiday guests for some weeks and is paid every week. It ends by itself; breaking it off costs a fee.", "Ein freies Flugzeug fliegt einige Wochen lang Feriengäste und wird jede Woche bezahlt. Der Charter endet von selbst; ein Abbruch kostet eine Busse.")}</Note>
+      <Note>{T("A free plane flies holiday guests for some weeks and is paid every week. It ends by itself; breaking it off costs a fee.", "Ein freies Flugzeug fliegt einige Wochen lang Feriengäste und wird jede Woche bezahlt. Der Charter endet von selbst; ein Abbruch kostet eine Gebühr.")}</Note>
       {mine.length ? <H>{T("Your charters", "Deine Charter")}</H> : null}
       {mine.map((c) => { const p = planeOf(me, c.plane!); return (
         <div class="row static charter">
           <span class="row-main"><b>{cityName(c.a)} – {cityName(c.b)}</b><small>{when(c)} · {money(c.pay)}/{T("wk", "Wo.")} · {p ? `${PLANE[p.t].name} ${T("no.", "Nr.")} ${p.id}` : ""}</small></span>
-          <span class="row-side"><Btn small kind="danger" onClick={() => overlay({ k: "confirm", text: T(`Break off the charter? The fee is ${money(charterFee(c))}.`, `Charter abbrechen? Die Busse beträgt ${money(charterFee(c))}.`), yes: T("Break off", "Abbrechen"), run: () => { breakCharter(g, c.id); emit(); } })}>{T("Break off", "Abbrechen")}</Btn></span>
+          <span class="row-side"><Btn small kind="danger" onClick={() => overlay({ k: "confirm", text: T(`Break off the charter? The fee is ${money(charterFee(c))}.`, `Charter abbrechen? Die Gebühr beträgt ${money(charterFee(c))}.`), yes: T("Break off", "Abbrechen"), run: () => { breakCharter(g, c.id); emit(); } })}>{T("Break off", "Abbrechen")}</Btn></span>
         </div>); })}
       <H>{T("Open offers", "Offene Angebote")}</H>
       {open.length ? open.map((c) => {

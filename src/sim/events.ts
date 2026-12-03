@@ -461,7 +461,7 @@ const CARDS: Record<string, CardDef> = {
     make: (g, me) => (me.years.length >= 2 ? { c: sum(g, me, 0.5) } : null),
     opts: (_g, d) => [
       { en: "Hire the best advisers", de: "Die besten Berater holen", note: cost(d.c * 0.3), run: (g, me) => { pay(g, me, d.c * 0.3, "other"); return ["The inspector finds nothing.", "Der Inspektor findet nichts."]; } },
-      { en: "Let him look", de: "Ihn schauen lassen", note: ["Free; an even chance of a fine", "Gratis; Busse mit einer Chance von eins zu zwei"], run: (g, me, _d, r) => { if (r.chance(0.5)) { pay(g, me, d.c, "other"); const u = usd(d.c); return [`He finds mistakes. Fine: ${u[0]}.`, `Er findet Fehler. Busse: ${u[1]}.`]; } return ["All in order. He even compliments the filing.", "Alles in Ordnung. Er lobt sogar die Ablage."]; } },
+      { en: "Let him look", de: "Ihn schauen lassen", note: ["Free; an even chance of a fine", "Gratis; Strafe mit einer Chance von eins zu zwei"], run: (g, me, _d, r) => { if (r.chance(0.5)) { pay(g, me, d.c, "other"); const u = usd(d.c); return [`He finds mistakes. Fine: ${u[0]}.`, `Er findet Fehler. Strafe: ${u[1]}.`]; } return ["All in order. He even compliments the filing.", "Alles in Ordnung. Er lobt sogar die Ablage."]; } },
     ],
   },
   poach: {

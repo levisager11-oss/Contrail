@@ -200,7 +200,7 @@ export function breakCharter(g: Game, id: number): { ok: boolean; why?: string }
   if (!c || !c.plane) return { ok: false, why: "gone" };
   pay(g, me, charterFee(c), "other");
   g.ch = g.ch!.filter((x) => x !== c);
-  addNews(g, "bad", `You broke off the charter to ${CITIES[c.b].name}: the fee was $${charterFee(c).toLocaleString("en-US")}.`, `Du hast den Charter nach ${CITIES[c.b].de} abgebrochen: Die Busse betrug ${charterFee(c).toLocaleString("de-CH")} $.`);
+  addNews(g, "bad", `You broke off the charter to ${CITIES[c.b].name}: the fee was $${charterFee(c).toLocaleString("en-US")}.`, `Du hast den Charter nach ${CITIES[c.b].de} abgebrochen: Die Gebühr betrug ${charterFee(c).toLocaleString("de-CH")} $.`);
   return { ok: true };
 }
 /** Whether a plane flies a charter this week (it then takes no other work). */
