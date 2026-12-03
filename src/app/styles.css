@@ -429,3 +429,4 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 }
 
 .hub-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; color: var(--ink); font-size: 14px; }
+.route-freight .fare-bot { flex-wrap: wrap; } .route-freight .fare-bot small { white-space: normal; min-width: 0; }

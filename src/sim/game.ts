@@ -11,6 +11,7 @@ import {
 import { runEvents, startStory } from "./events";
 import { initRivals, runRivals } from "./rivals";
 import { runAuto } from "./auto";
+import { runCargo, runCharters } from "./cargo";
 import { checkGoals } from "./goals";
 
 export const SAVE_VERSION = 1;
@@ -393,6 +394,7 @@ export function setJob(g: Game, al: Airline, planeId: number, routeId: number, r
   if (!p || !r) return no("gone");
   const t = PLANE[p.t];
   if (rt > 0) {
+    if (al.id === 0 && (g.ch ?? []).some((c) => c.plane === p.id && c.to > g.week)) return no("charter");
     const fly = canFly(g, t, r.a, r.b);
     if (fly !== "ok") return no(fly);
     rt = Math.min(Math.round(rt), maxTrips(al, p, r.dist, r.id));
@@ -658,6 +660,8 @@ export function tick(g: Game): void {
   }
   g.rs = r2.s;
   runMarkets(g);
+  runCargo(g);
+  runCharters(g);
   for (const al of g.airlines) {
     if (!al.alive) continue;
     const a = al as any;

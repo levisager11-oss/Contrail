@@ -8,8 +8,13 @@ const diff = Number(process.argv[3] ?? 1) as 0 | 1 | 2;
 const hub = process.argv[4] || "zrh";
 const seed = Number(process.argv[5] ?? 7);
 const g = newGame({ seed, mode: "career", diff, name: "Bot Air", color: "#d33", hub });
-let best = 0;
-runBot(g, style, (g) => { best = Math.max(best, scoreOf(g)); });
+let best = 0, rev = 0, fr = 0, ch = 0;
+runBot(g, style, (g) => {
+  best = Math.max(best, scoreOf(g));
+  const m = player(g).months.slice(-12);
+  if (yearOf(g.week) >= 1975) for (const x of m) { rev += x.rev; fr += x.fr ?? 0; ch += x.ch ?? 0; }
+});
+(globalThis as any).__extra = { freight: +(fr / Math.max(1, rev)).toFixed(3), charter: +(ch / Math.max(1, rev)).toFixed(3), freighters: player(g).planes.filter((p) => p.fr).length };
 const me = player(g);
 const alive = g.airlines.filter((a) => a.alive || a === me);
 const rank = 1 + alive.filter((a) => a !== me && a.value > me.value).length;

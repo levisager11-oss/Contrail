@@ -127,7 +127,7 @@ function packWith(s: SaveFile, lite: boolean): string {
       if (k === "years") return v.slice(-6);
       if (k === "months") return v.slice(-3);
       // Their planes and routes are stored bare; what they carried last week is worked out again on loading.
-      if (k === "planes") return v.map((p: any) => ({ id: p.id, t: p.t, born: p.born, cond: Math.round(p.cond * 100) / 100, own: p.own, lease: Math.round(p.lease), leaseEnd: p.leaseEnd, lay: p.lay, ready: p.ready, due: Math.round(p.due), jobs: p.jobs }));
+      if (k === "planes") return v.map((p: any) => ({ id: p.id, t: p.t, born: p.born, cond: Math.round(p.cond * 100) / 100, own: p.own, lease: Math.round(p.lease), leaseEnd: p.leaseEnd, lay: p.lay, ready: p.ready, due: Math.round(p.due), ...(p.fr ? { fr: true } : {}), jobs: p.jobs }));
       if (k === "routes") return v.map((r: any) => ({ id: r.id, a: r.a, b: r.b, dist: r.dist, fare: r.fare, open: r.open, hist: r.hist.slice(-6).map((x: number) => (x < 0 ? -1 : 1)), acc: 0, sub: 0, subEnd: 0 }));
     } else if (lite) {
       if (k === "months") return v.slice(-24);

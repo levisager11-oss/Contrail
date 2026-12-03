@@ -697,6 +697,23 @@ export class WorldMap {
     };
     if (L.glow) pass(true);
     pass(false);
+    // Freight: a second, dotted line in the city colour on routes that freighters fly.
+    const fr = new Set<number>();
+    for (const p of me.planes) if (p.fr) for (const j of p.jobs) fr.add(j.r);
+    if (fr.size) {
+      c.setLineDash([1, 7 * zoomW]);
+      c.lineCap = "round";
+      c.globalAlpha = 0.95;
+      c.strokeStyle = L.cityRing;
+      for (const r of me.routes) {
+        if (!fr.has(r.id)) continue;
+        c.lineWidth = (L.routeW + 1.5) * zoomW;
+        c.beginPath();
+        this.arcPath(c, arc(r.a, r.b));
+        c.stroke();
+      }
+      c.setLineDash([]);
+    }
     c.globalAlpha = 1;
     c.setLineDash([]);
   }

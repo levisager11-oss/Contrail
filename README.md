@@ -12,6 +12,9 @@ airline that spans the world by 2040.
   out every week, and reports with charts for every month and year.
 - **Automation:** from 10 planes on, tools can renew the fleet, put free planes to work and set fares
   once a month, and managers can run whole regions for a salary (`src/sim/auto.ts`).
+- **Freight and charter:** old planes can become freighters (some types are sold as freighters),
+  freight has its own market, prices and numbers (`src/sim/cargo.ts`); holiday charter offers pay
+  weekly for a free plane.
 - **Events:** oil shocks, strikes, storms, booms, new technology. Many come as a card with two
   or three answers.
 - **Rivals:** up to five computer airlines with their own home cities and habits (cheap,

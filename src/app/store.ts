@@ -25,6 +25,7 @@ export type Sheet =
   | { k: "goals" }
   | { k: "settings" }
   | { k: "auto" }
+  | { k: "charter" }
   | { k: "more" };
 
 export type Overlay =

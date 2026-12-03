@@ -8,6 +8,7 @@ import {
   addNews, borrow, canFly, canPay, closeRoute, creditLimit, defaultLayout, failAirline, findRoute, leaseRate, makeAirline, makePlane, onSale,
   openBase, openRoute, orderPlane, planeValue, repay, sellPlane, setJob, baseCost,
 } from "./game";
+import { canFreight, convert } from "./cargo";
 import { type Airline, type AiState, type Game, type Plane, type Route, emptyWeek, yearOf } from "./types";
 
 export interface RivalDef {
@@ -295,7 +296,15 @@ function move(g: Game, al: Airline, r: Rng): void {
   // Old planes go when they cost more than they bring.
   for (const p of [...al.planes]) {
     const age = (g.week - p.born) / 52;
-    if (p.ready <= g.week && (age > tm.retire || (age > tm.retire - 6 && p.cond < 0.5)) && al.planes.length > 2) sellPlane(g, al, p.id);
+    if (p.fr) {
+      if (age > tm.retire + 10 && al.planes.length > 2) sellPlane(g, al, p.id);
+      continue;
+    }
+    if (p.ready <= g.week && (age > tm.retire || (age > tm.retire - 6 && p.cond < 0.5)) && al.planes.length > 2) {
+      // Some old planes get a second life carrying freight (not with the price fighters).
+      if (ai.kind !== "budget" && p.own && canFreight(PLANE[p.t]) && r.chance(0.3) && convert(g, al, p.id).ok) continue;
+      sellPlane(g, al, p.id);
+    }
   }
   for (const p of al.planes) if (p.ready <= g.week && !p.jobs.length && p.down <= g.week) placeIdle(g, al, p, r);
   // A route no plane flies any more is given up: the planners may open it again with a new plane.

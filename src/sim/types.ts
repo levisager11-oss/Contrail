@@ -1,5 +1,6 @@
 import type { Layout } from "./planes";
 import type { Auto } from "./auto";
+import type { Charter, FreightWeek } from "./cargo";
 
 export type Mode = "career" | "sandbox" | "daily";
 export type Difficulty = 0 | 1 | 2; // easy, normal, hard
@@ -41,6 +42,8 @@ export interface Plane {
   rep?: number;
   /** Automation: the region whose manager got it */
   mgr?: string;
+  /** A freighter: carries freight instead of passengers */
+  fr?: boolean;
 }
 
 export interface RouteWeek {
@@ -71,6 +74,10 @@ export interface Route {
   /** Weekly payment from a government, until a week */
   sub: number;
   subEnd: number;
+  /** Freight price as a factor of the usual (1 when not set) */
+  ff?: number;
+  /** Last week's freight, when freighters fly the route */
+  fw?: FreightWeek;
 }
 
 export interface Costs {
@@ -95,6 +102,9 @@ export interface Period {
   value: number;
   pax: number;
   lf: number;
+  /** Of the revenue: freight and charters */
+  fr?: number;
+  ch?: number;
 }
 
 export interface YearRec {
@@ -245,6 +255,9 @@ export interface Game {
   lastActive: number;
   /** Automation settings (none until the player opens the panel) */
   auto?: Auto;
+  /** Charter offers and the charters the player flies */
+  ch?: Charter[];
+  chId?: number;
 }
 
 export const emptyCosts = (): Costs => ({ fuel: 0, crew: 0, maint: 0, fees: 0, service: 0, lease: 0, overhead: 0, interest: 0, other: 0 });

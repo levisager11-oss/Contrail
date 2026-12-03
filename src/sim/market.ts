@@ -178,7 +178,7 @@ export function entrantOf(g: Game, al: Airline, r: Route, flown = true): Entrant
   const cap: [number, number, number] = [0, 0, 0];
   let legs = 0, comfort = 0, speed = 0;
   for (const p of al.planes) {
-    if (p.ready > g.week || p.down > g.week) continue;
+    if (p.ready > g.week || p.down > g.week || p.fr) continue;
     for (const j of p.jobs) {
       if (j.r !== r.id) continue;
       const t = PLANE[p.t];

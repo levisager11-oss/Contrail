@@ -9,6 +9,7 @@ import {
   pay, planeOf, routeGuess, routeOf, sellPlane, setJob, slotCost,
 } from "./game";
 import { tuneFares } from "./bot";
+import { fitsCharter, freightDemand, takeCharter } from "./cargo";
 import { type Airline, type Game, type Plane, type Route, monthOf, yearOf } from "./types";
 
 /** 0 careful, 1 grow, 2 profit */
@@ -178,6 +179,22 @@ export function assignPlanes(g: Game, al: Airline, a: Auto, planes: Plane[], reg
   const idle = planes.filter((p) => p.ready <= g.week && p.down <= g.week && !p.jobs.length && !p.rep);
   for (const p of idle) {
     const t = PLANE[p.t];
+    if ((g.ch ?? []).some((c) => c.plane === p.id)) continue;
+    // A freighter goes where most freight waits.
+    if (p.fr) {
+      let best: Route | null = null, room = 0;
+      for (const r of al.routes) {
+        if ((reg && routeRegion(al, r) !== reg) || canFly(g, t, r.a, r.b) !== "ok") continue;
+        const left = freightDemand(g, r.a, r.b) - (r.fw?.cap ?? 0);
+        if (left > room) { room = left; best = r; }
+      }
+      if (best && setJob(g, al, p.id, best.id, Math.max(1, Math.round(maxTrips(al, p, best.dist) * 0.7))).ok) {
+        n++;
+        log.en.push(`put freighter no. ${p.id} on ${rname(best, false)}`);
+        log.de.push(`Frachter Nr. ${p.id} auf ${rname(best, true)} gesetzt`);
+      }
+      continue;
+    }
     // More flights where planes are full …
     let full: Route | null = null, top = 0.88;
     for (const r of al.routes) {
@@ -204,9 +221,17 @@ export function assignPlanes(g: Game, al: Airline, a: Auto, planes: Plane[], reg
         continue;
       }
     }
-    // … or a new route.
+    // … or a new route, or else a charter.
     const idea = bestNewRoute(g, al, p, reg);
-    if (!idea || idea.profit <= 0) continue;
+    if (!idea || idea.profit <= 0) {
+      const c = al.id === 0 ? (g.ch ?? []).filter((x) => !x.plane && x.until > g.week && fitsCharter(p, x)).sort((x, y) => y.pay - x.pay)[0] : undefined;
+      if (c && takeCharter(g, c.id, p.id).ok) {
+        n++;
+        log.en.push(`gave no. ${p.id} the charter to ${city(c.b, false)}`);
+        log.de.push(`Nr. ${p.id} den Charter nach ${city(c.b, true)} gegeben`);
+      }
+      continue;
+    }
     if (!free(g, al, a, slotCost(g, al, idea.a) + slotCost(g, al, idea.b))) continue;
     const res = openRoute(g, al, idea.a, idea.b);
     if (!res.ok || !res.route) continue;

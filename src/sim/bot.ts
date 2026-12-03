@@ -10,6 +10,7 @@ import {
 export { routeGuess };
 import { resolveCard } from "./events";
 import { autoOpen, defaultAuto } from "./auto";
+import { canFreight, convert, convertCost, freightDemand, suggestFreight, tonnesOf } from "./cargo";
 import { type Airline, type Game, type Plane, type Route, yearOf } from "./types";
 
 export type Style = "careful" | "greedy" | "idle" | "auto";
@@ -99,8 +100,14 @@ function handWork(g: Game, me: Airline, pl: number): void {
     }
     for (const p of [...me.planes]) {
       const age = (g.week - p.born) / 52;
-      if (age > 24 && me.planes.length > 1 && p.ready <= g.week) sellPlane(g, me, p.id);
+      if (p.fr ? age > 32 : age > 24) {
+        if (me.planes.length > 1 && p.ready <= g.week) sellPlane(g, me, p.id);
+      } else if (!p.fr && age > 17 && p.own && p.ready <= g.week && canFreight(PLANE[p.t]) && p.jobs.length && freightDemand(g, me.routes.find((r) => r.id === p.jobs[0].r)?.a ?? me.hub, me.routes.find((r) => r.id === p.jobs[0].r)?.b ?? me.hub) > tonnesOf(PLANE[p.t]) * 8 && me.cash > convertCost(g, p) * 4) {
+        // A second life as a freighter, on the route it knows.
+        convert(g, me, p.id);
+      }
     }
+    for (const r of me.routes) if (r.fw && r.fw.cap > 0) r.ff = suggestFreight(g, me, r);
     if (me.debt > 0 && me.cash > 300_000 * pl) repay(g, me, me.cash - 200_000 * pl);
   }
 }
