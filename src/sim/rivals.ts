@@ -226,6 +226,10 @@ function move(g: Game, al: Airline, r: Rng): void {
     if (p.ready <= g.week && (age > 26 || (age > 20 && p.cond < 0.5)) && al.planes.length > 2) sellPlane(g, al, p.id);
   }
   for (const p of al.planes) if (p.ready <= g.week && !p.jobs.length && p.down <= g.week) placeIdle(g, al, p, r);
+  // A route no plane flies any more is given up: the planners may open it again with a new plane.
+  const flown = new Set<number>();
+  for (const p of al.planes) for (const j of p.jobs) flown.add(j.r);
+  for (const rt of [...al.routes]) if (!flown.has(rt.id) && g.week - rt.open > 12) closeRoute(g, al, rt.id);
   for (const p of al.planes) {
     // Spare hours: more flights on the routes it already flies.
     if (p.ready > g.week || p.jobs.length !== 1) continue;

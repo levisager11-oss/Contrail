@@ -155,7 +155,7 @@ function RoutesSheet() {
     <Frame title={T("Routes", "Strecken")} sub={T(`${me.routes.length} routes`, `${me.routes.length} Strecken`)} icon="routes"
       foot={<Btn kind="main" wide onClick={() => { focusCity(me.hub); startPick(me.hub); }}>{T("New route from home", "Neue Strecke ab Heimatflughafen")}</Btn>}>
       {list.length > 3 ? <Seg value={sort} onChange={setSort} options={[["profit", T("Profit", "Gewinn")], ["load", T("Emptiest", "Leerste")], ["name", T("A–Z", "A–Z")]]} /> : null}
-      {list.length ? list.map((r) => <RouteRow r={r} push />) : <Note>{T("No routes yet. Tap a city on the map, then «New route».", "Noch keine Strecken. Tippe auf der Karte auf eine Stadt, dann auf «Neue Strecke».")}</Note>}
+      {list.length ? list.map((r) => <RouteRow r={r} push />) : <Note>{T("No routes yet. Tap a city on the map, then “New route”.", "Noch keine Strecken. Tippe auf der Karte auf eine Stadt, dann auf „Neue Strecke“.")}</Note>}
     </Frame>
   );
 }
@@ -520,7 +520,7 @@ function MoneySheet({ tab }: { tab?: string }) {
     </Frame>
   );
 }
-const fuelText = (v: number) => (getLang() === "de" ? `${(v * 100).toFixed(1).replace(".", ",")} Rp.` : `${(v * 100).toFixed(1)}¢`);
+const fuelText = (v: number) => (getLang() === "de" ? `${(v * 100).toFixed(1).replace(".", ",")} Cent` : `${(v * 100).toFixed(1)}¢`);
 function niceStep(v: number): number {
   if (v <= 0) return 0;
   const mag = Math.pow(10, Math.floor(Math.log10(v)));

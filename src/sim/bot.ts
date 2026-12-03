@@ -68,6 +68,12 @@ export function botStep(g: Game, style: Style): void {
   if (style === "idle") return;
   const year = yearOf(g.week);
   const pl = priceLevel(year);
+  // Routes whose plane was sold are closed: a later plane may open them again.
+  if (g.week % 8 === 5) {
+    const flown = new Set<number>();
+    for (const p of me.planes) for (const j of p.jobs) flown.add(j.r);
+    for (const rt of [...me.routes]) if (!flown.has(rt.id) && g.week - rt.open > 12) closeRoute(g, me, rt.id);
+  }
   // Planes without work get the best route they can fly.
   for (const p of me.planes) {
     if (p.jobs.length || p.ready > g.week + 8) continue;

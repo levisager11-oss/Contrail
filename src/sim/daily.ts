@@ -5,7 +5,8 @@ import { Rng, hashString } from "./rng";
 import { CITIES } from "./cities";
 import { priceLevel } from "./econ";
 import { airportClass } from "./market";
-import { newGame, type NewGame } from "./game";
+import { newGame, starterType, type NewGame } from "./game";
+import { listPrice } from "./planes";
 
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
@@ -33,7 +34,8 @@ export function dailyPlan(day: string): DailyPlan {
   const year = r.pick([1955, 1958, 1962, 1966, 1970, 1975, 1981, 1986, 1991, 1996, 2001, 2006, 2011, 2016, 2021, 2026, 2030]);
   const homes = CITIES.filter((c) => airportClass(c, year) >= 3);
   const hub = r.pick(homes).id;
-  const cash = Math.round((r.pick([0.5, 0.7, 1, 1.5, 2.5, 4]) * 620_000 * priceLevel(year)) / 1000) * 1000;
+  // Money for a handful of the small planes of that year: planes got dearer much faster than everything else.
+  const cash = Math.round((r.pick([0.5, 0.7, 1, 1.5, 2.5, 4]) * Math.max(620_000 * priceLevel(year), 4 * listPrice(starterType(year), year))) / 1000) * 1000;
   return { day, seed, year, hub, cash, twist: r.int(0, TWISTS.length - 1) };
 }
 

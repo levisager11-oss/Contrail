@@ -61,7 +61,7 @@ export function Btn({ children, onClick, kind = "plain", disabled, small, wide, 
 
 export function Seg<T extends string | number>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div class="seg" role="tablist">
+    <div class="seg" role="tablist" data-n={options.length}>
       {options.map(([v, label]) => (
         <button type="button" role="tab" aria-selected={v === value} class={v === value ? "on" : ""} onClick={() => { sfx("ui_click", 0.6); onChange(v); }}>
           {label}

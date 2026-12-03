@@ -74,11 +74,11 @@ function Nav() {
 const TUT = (): string[] => [
   "",
   T("Welcome aboard! The star on the map is your home airport. Tap it.", "Willkommen an Bord! Der Stern auf der Karte ist dein Heimatflughafen. Tippe ihn an."),
-  T("This is your home. Now tap «New route from here».", "Das ist dein Zuhause. Tippe jetzt auf «Neue Strecke ab hier»."),
+  T("This is your home. Now tap “New route from here”.", "Das ist dein Zuhause. Tippe jetzt auf „Neue Strecke ab hier“."),
   T("The ringed cities are in reach of your plane. Tap one: a big city not too far away is a good start. (The city's page also lists the busiest connections.)", "Die Städte mit Ring liegen in Reichweite deines Flugzeugs. Tippe eine an: Eine grosse Stadt in der Nähe ist ein guter Start. (Die Seite der Stadt listet auch die gefragtesten Verbindungen.)"),
   T("Here you see how many people want to fly and what your plane would earn. If it looks good, open the route.", "Hier siehst du, wie viele Leute fliegen wollen und was dein Flugzeug verdienen würde. Wenn es gut aussieht, eröffne die Strecke."),
   T("Your plane is on the route. The sliders set the fares, and the forecast shows what they do. Now let time run: press ▶ at the top.", "Dein Flugzeug fliegt die Strecke. Mit den Reglern setzt du die Preise, die Prognose zeigt die Wirkung. Lass jetzt die Zeit laufen: Drücke oben ▶."),
-  T("A week passes every two seconds; the button next to ▶ makes it faster. You can do everything while paused. When you have the money, get a second plane under «Fleet».", "Alle zwei Sekunden vergeht eine Woche; der Knopf neben ▶ macht es schneller. Du kannst alles auch in der Pause tun. Wenn das Geld reicht, hole dir unter «Flotte» ein zweites Flugzeug."),
+  T("A week passes every two seconds; the button next to ▶ makes it faster. You can do everything while paused. When you have the money, get a second plane under “Fleet”.", "Alle zwei Sekunden vergeht eine Woche; der Knopf neben ▶ macht es schneller. Du kannst alles auch in der Pause tun. Wenn das Geld reicht, hole dir unter „Flotte“ ein zweites Flugzeug."),
 ];
 function Tutorial() {
   const g = S.g!, me = player(g);

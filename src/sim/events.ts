@@ -276,7 +276,7 @@ const CARDS: Record<string, CardDef> = {
     opts: () => [
       { en: "Pay the 8%", de: "Die 8% zahlen", note: ["Crew costs rise for good; no strike", "Personalkosten steigen dauerhaft; kein Streik"], run: (_g, me) => { me.wage = Math.min(1.6, me.wage + 0.08); rep(me, 2); return ["The pilots are happy, and the guests notice the good mood on board.", "Die Piloten sind zufrieden, und die Gäste spüren die gute Stimmung an Bord."]; } },
       { en: "Offer 4% and talk", de: "4% anbieten und verhandeln", note: ["Crew costs rise a little; one chance in four of a strike", "Personalkosten steigen leicht; Streik mit einer Chance von eins zu vier"], run: (g, me, _d, r) => { me.wage = Math.min(1.6, me.wage + 0.04); g.plan.push([g.week + 2, r.chance(0.25) ? "strike" : "peace", {}]); return ["Talks go on. In two weeks you will know whether they accept.", "Die Gespräche laufen. In zwei Wochen weisst du, ob sie annehmen."]; } },
-      { en: "Not a cent", de: "Keinen Rappen", note: ["Two chances in three of a strike", "Streik mit einer Chance von zwei zu drei"], run: (g, _me, _d, r) => { g.plan.push([g.week + 2, r.chance(0.66) ? "strike" : "peace", {}]); return ["You stay hard. The union will answer within two weeks.", "Du bleibst hart. Die Gewerkschaft antwortet innert zwei Wochen."]; } },
+      { en: "Not a cent", de: "Keinen Cent", note: ["Two chances in three of a strike", "Streik mit einer Chance von zwei zu drei"], run: (g, _me, _d, r) => { g.plan.push([g.week + 2, r.chance(0.66) ? "strike" : "peace", {}]); return ["You stay hard. The union will answer within two weeks.", "Du bleibst hart. Die Gewerkschaft antwortet innert zwei Wochen."]; } },
     ],
   },
   storm: {
@@ -500,8 +500,8 @@ const CARDS: Record<string, CardDef> = {
     text: () => ["A famous travel writer has booked a seat with you next week. Her column is read by millions.", "Eine berühmte Reisejournalistin hat für nächste Woche bei dir gebucht. Ihre Kolumne lesen Millionen."],
     make: (g, me) => (me.routes.length >= 1 ? { c: sum(g, me, 0.12) } : null),
     opts: (_g, d) => [
-      { en: "Champagne and the best crew", de: "Champagner und die beste Crew", note: cost(d.c), run: (g, me) => { pay(g, me, d.c, "service"); rep(me, 5); return ["Five stars: «An airline that still knows what service means.»", "Fünf Sterne: «Eine Airline, die noch weiss, was Service heisst.»"]; } },
-      { en: "A flight like any other", de: "Ein Flug wie jeder andere", run: (_g, me, _d, r) => { const good = r.chance(Math.min(0.9, me.rep / 100)); rep(me, good ? 3 : -4); return good ? ["She liked it anyway: «Honest and on time.»", "Es hat ihr trotzdem gefallen: «Ehrlich und pünktlich.»"] : ["«Cold coffee and a seat that would not recline.» Ouch.", "«Kalter Kaffee und ein Sitz, der sich nicht verstellen liess.» Autsch."]; } },
+      { en: "Champagne and the best crew", de: "Champagner und die beste Crew", note: cost(d.c), run: (g, me) => { pay(g, me, d.c, "service"); rep(me, 5); return ["Five stars: “An airline that still knows what service means.”", "Fünf Sterne: „Eine Airline, die noch weiss, was Service heisst.“"]; } },
+      { en: "A flight like any other", de: "Ein Flug wie jeder andere", run: (_g, me, _d, r) => { const good = r.chance(Math.min(0.9, me.rep / 100)); rep(me, good ? 3 : -4); return good ? ["She liked it anyway: “Honest and on time.”", "Es hat ihr trotzdem gefallen: „Ehrlich und pünktlich.“"] : ["“Cold coffee and a seat that would not recline.” Ouch.", "„Kalter Kaffee und ein Sitz, der sich nicht verstellen liess.“ Autsch."]; } },
     ],
   },
 };
