@@ -27,6 +27,8 @@ export interface NewGame {
   hub: string;
   year?: number;
   cash?: number;
+  /** Tests only: start a hard career the way they were before version 1.4 (no rules marker). */
+  oldRules?: boolean;
   rivals?: number;
   events?: boolean;
   rich?: boolean;
@@ -90,7 +92,7 @@ export function newGame(o: NewGame): Game {
     news: [], cards: [], used: [], usedId: 1, flags: {}, plan: [], era: eraOf(year), over: null, fx: [], tutorial: 0, best: 0, lastActive: 0,
   };
   // New hard careers play on the tighter market; games started before keep theirs (see `tightMarket`).
-  if (o.diff === 2 && o.mode !== "daily") g.rules = HARD_RULES;
+  if (o.diff === 2 && o.mode !== "daily" && !o.oldRules) g.rules = HARD_RULES;
   const me = makeAirline(0, o.name || "Contrail", (o.code || o.name || "CT").replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "CT", o.color, o.color2 ?? "#ffffff", hub, cash);
   const st = starterType(year);
   const first = makePlane(me, st, start - 52 * Math.min(4, Math.max(2, year - st.from)), start, true, defaultLayout(st, year));

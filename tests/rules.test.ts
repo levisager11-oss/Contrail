@@ -5,6 +5,7 @@ import { newGame, player, scoreOf, tick } from "../src/sim/game";
 import { botStep, runBot, type Style } from "../src/sim/bot";
 import { dailyGame } from "../src/sim/daily";
 import { demandScale, tightMarket, HARD_RULES } from "../src/sim/market";
+import { temper } from "../src/sim/rivals";
 import type { Game } from "../src/sim/types";
 
 // Numbers recorded with the game as it was before the tighter hard market (commit 912f617).
@@ -39,10 +40,21 @@ describe("market rules", () => {
     expect(tightMarket(d)).toBe(false);
   });
 
+  it("gives a young airline on new hard careers more time before the rivals come", () => {
+    const hard = newGame({ seed: 1, mode: "career", diff: 2, name: "T", color: "#d33", hub: "zrh" });
+    const before = { ...hard, rules: undefined } as Game;
+    expect(temper(hard).raidFrom).toBeGreaterThan(temper(before).raidFrom);
+    expect(temper(hard).grace).toBeGreaterThan(temper(before).grace);
+    // still clearly tougher than normal
+    const normal = newGame({ seed: 1, mode: "career", diff: 1, name: "T", color: "#d33", hub: "zrh" });
+    expect(temper(hard).skill).toBeGreaterThan(temper(normal).skill);
+    expect(temper(hard).hunt).toBeGreaterThan(temper(normal).hunt);
+    expect(temper(hard).raidFrom).toBeLessThan(temper(normal).raidFrom);
+  });
   it("keeps easy, normal and old hard careers exactly as they were", () => {
     for (const [hub, seed, diff, style, want] of CAREERS) {
-      const g = newGame({ seed, mode: "career", diff, name: "T", color: "#d33", hub });
-      if (diff === 2) delete g.rules;
+      // the hard one is started the way hard careers were before version 1.4
+      const g = newGame({ seed, mode: "career", diff, name: "T", color: "#d33", hub, oldRules: diff === 2 });
       runBot(g, style, undefined, 1963);
       same(fp(g), want);
     }

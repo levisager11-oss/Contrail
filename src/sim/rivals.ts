@@ -76,7 +76,13 @@ const TEMPER: Temper[] = [
   { skill: 1.3, every: 4, tries: 2, size: 1.8, hunt: 6, want: 2.5, under: 0.94, drop: 0.15, retire: 17, raid: 2, raidFrom: 1962, grace: 14, match: 0.8 },
 ];
 const CLASSIC: Temper = { skill: 1, every: 6, tries: 1, size: 1, hunt: 0, want: 1, under: 0, drop: 0, retire: 26, raid: 0, raidFrom: 9999, grace: 999, match: 0 };
-export const temper = (g: Game): Temper => (g.mode === "daily" ? CLASSIC : TEMPER[g.diff] ?? CLASSIC);
+/**
+ * Hard careers started since version 1.4: the market is tight there, so the rivals give a young airline more time
+ * before they come for it (measured: with the first hard settings a careful airline went bankrupt in the 1960s from
+ * most smaller home cities).
+ */
+const HARD2: Temper = { ...TEMPER[2], skill: 1.15, raidFrom: 1974, grace: 20, match: 0.6 };
+export const temper = (g: Game): Temper => (g.mode === "daily" ? CLASSIC : g.diff === 2 && (g.rules ?? 0) >= 2 ? HARD2 : TEMPER[g.diff] ?? CLASSIC);
 /** Whether the rivals have started to fight the player (a small airline is left alone at first). */
 const onPlayer = (g: Game, tm: Temper) => g.airlines[0].alive && g.airlines[0].planes.length >= tm.grace;
 
