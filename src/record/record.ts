@@ -85,13 +85,14 @@ interface Director {
   /** Set up the map's state each frame (selection, picking) */
   state?(m: WorldMap): void;
   caption?(): string;
+  focusY?: number;
   /** The weeks stop here (the end of the game is not shown) */
   lastWeek?: number;
 }
 
 const HUBS_OLD = ["zrh", "lon", "par", "ams", "fra", "rom", "nyc", "chi", "lax", "mex", "tyo", "syd", "mad", "sto"];
 const HUBS_BIG = ["nyc", "lon", "fra", "chi", "lax", "par", "tyo", "dfw", "atl", "ams", "sfo"];
-const HUBS_FUTURE = ["sin", "dxb", "lon", "nyc", "tyo", "hkg", "fra", "sha", "doh", "bom"];
+const HUBS_FUTURE = ["sin", "nyc", "dxb", "lon", "tyo", "lax", "fra", "gru", "hkg", "bom"];
 
 function newAirline(seed: number, year: number, hub: string, rivals: number, color: string): Game {
   return newGame({ seed, mode: "sandbox", diff: 1, name: "Contrail Air", code: "CT", color, hub, year, rich: true, rivals, events: true });
@@ -174,7 +175,7 @@ export async function record(params: URLSearchParams): Promise<void> {
     },
     // 2: the future, the world.
     (r) => {
-      const year = r.int(2027, 2036), hub = cityIndex(r.pick(HUBS_FUTURE));
+      const year = r.int(2027, 2036), hub = cityIndex(HUBS_FUTURE[(seed - 1 + 10) % HUBS_FUTURE.length]);
       const g = newAirline(seed, year, CITIES[hub].id, 5, "#39e5c2");
       const re = new Rng(r.int(1, 1e9));
       warmStart(g, re, 105);
@@ -182,12 +183,12 @@ export async function record(params: URLSearchParams): Promise<void> {
       const dirn = r.chance(0.5) ? 1 : -1;
       const lat = r.range(24, 38);
       return {
-        g, wps: 3, planeSpeed: 5, rivals: true,
+        g, wps: 3, planeSpeed: 5, rivals: true, focusY: 480,
         week() {
           if (g.week >= next) { addService(g, re, {}); next = g.week + 5 + re.int(0, 3); }
           upkeep(g, re);
         },
-        camera: (t) => ({ x: cityX(hub) + dirn * (t / 1000) * 0.0062, y: yOf(lat), z: 1.12 }),
+        camera: (t) => ({ x: cityX(hub) + dirn * (t / 1000) * 0.012, y: (yOf(80) + yOf(-57)) / 2 + lat * 0 , z: 1.7 }),
       };
     },
     // 3: opening a route, again and again.
@@ -320,7 +321,7 @@ export async function record(params: URLSearchParams): Promise<void> {
   const fin = (c: Cam) => {
     map.x = c.x;
     map.k = map.minK() * c.z;
-    map.y = c.y + (map.h / 2 - FOCUS_Y) / map.k;
+    map.y = c.y + (map.h / 2 - (dir.focusY ?? FOCUS_Y)) / map.k;
     (map as unknown as { clamp(): void }).clamp();
     map.dirty = true;
   };
@@ -350,51 +351,35 @@ export async function record(params: URLSearchParams): Promise<void> {
 
   const hud = (c: CanvasRenderingContext2D) => {
     const th = themeOf(g.era), L = th.map;
-    const head = th.vars["--font-head"], numf = th.vars["--font-num"];
-    const planes = me.planes.length, routes = me.routes.length;
-    let pax = 0;
-    for (const r of me.routes) pax += r.last.pax[0] + r.last.pax[1] + r.last.pax[2];
-    const second = `${planes} planes · ${routes} routes · ${int(Math.round(pax / 100) * 100)} passengers a week`;
+    const head = th.vars["--head-font"] ?? th.vars["--font-head"];
     c.save();
     c.textBaseline = "alphabetic";
     c.textAlign = "left";
-    const date = dateOf(g.week);
-    c.font = `${th.id === 1 ? "" : "600 "}22px ${head}`;
-    const w1 = c.measureText(date).width;
-    c.font = `14px ${numf}`;
-    const w2 = c.measureText(second).width;
-    const w = Math.max(w1, w2) + 28, h = 58;
-    pill(c, 14, 12, w, h, L.halo, L.coast);
-    c.fillStyle = L.label;
-    c.font = `${th.id === 1 ? "" : "600 "}22px ${head}`;
-    c.fillText(date, 28, 40);
-    c.globalAlpha = 0.85;
-    c.font = `14px ${numf}`;
-    c.fillText(second, 28, 60);
-    c.globalAlpha = 1;
+    // Only the free band of the video (CSS y 330 to 530, x 30 to 450) is used for text.
     const cap = dir.caption?.();
     if (cap) {
-      c.font = `${th.id === 1 ? "" : "600 "}19px ${head}`;
-      const cw = c.measureText(cap).width + 28;
-      pill(c, 14, 78, cw, 36, L.halo, L.coast);
+      c.font = `${th.id === 1 ? "" : "600 "}18px ${head}`;
+      const cw = Math.min(420, c.measureText(cap).width + 28);
+      pill(c, 30, 410, cw, 34, L.halo, L.coast);
       c.fillStyle = L.label;
-      c.fillText(cap, 28, 102);
+      c.fillText(cap, 44, 433);
     }
     // The name of a new era, for a moment.
     const age = performance.now() - eraAt;
-    if (age < 3600) {
-      const a = Math.min(1, age / 300, (3600 - age) / 600);
+    const span = sceneId === 4 ? 10000 : 3600;
+    if (age < span) {
+      const a = Math.min(1, age / 300, (span - age) / 600);
       const e = themeOf(era);
       c.globalAlpha = a;
       c.textAlign = "center";
-      c.font = `${e.id === 1 ? "" : "600 "}30px ${e.vars["--font-head"]}`;
+      c.font = `${e.id === 1 ? "" : "600 "}24px ${e.vars["--font-head"]}`;
       const name = e.name[0];
-      const bw = c.measureText(name).width + 44;
-      pill(c, map.w / 2 - bw / 2, 132, bw, 66, e.map.halo, e.map.coast);
+      const bw = Math.min(400, c.measureText(name).width + 36);
+      pill(c, 240 - bw / 2, 340, bw, 56, e.map.halo, e.map.coast);
       c.fillStyle = e.map.label;
-      c.fillText(name, map.w / 2, 164);
-      c.font = `16px ${e.vars["--font-num"]}`;
-      c.fillText(e.years, map.w / 2, 186);
+      c.fillText(name, 240, 368);
+      c.font = `14px ${e.vars["--font-num"]}`;
+      c.fillText(e.years, 240, 387);
     }
     c.restore();
   };
