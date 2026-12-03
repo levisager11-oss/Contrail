@@ -3,6 +3,7 @@ import { newGame, player, scoreOf, tick, orderPlane, openRoute, setJob, companyV
 import { botStep, runBot } from "../src/sim/bot";
 import { splitMarket, fill, headOffice, type Entrant } from "../src/sim/market";
 import { cardView, resolveCard } from "../src/sim/events";
+import { buyOut, buyoutPrice, canBuyOut } from "../src/sim/rivals";
 import { dailyGame, dailyPlan } from "../src/sim/daily";
 import { CITIES, CITY } from "../src/sim/cities";
 import { PLANES } from "../src/sim/planes";
@@ -110,6 +111,45 @@ describe("the simulation", () => {
       expect(onSale(y).length).toBeGreaterThan(0);
       expect(starterType(y)).toBeTruthy();
     }
+  });
+});
+
+describe("big moments", () => {
+  it("buying a rival brings its planes, routes and home, and the game runs on", () => {
+    const g = start(7);
+    runBot(g, "careful", undefined, 1966);
+    g.over = null;
+    const me = player(g);
+    const target = g.airlines.filter((a) => a.ai && a.alive).sort((a, b) => a.value - b.value)[0];
+    me.cash += buyoutPrice(g, target) * 3 + 1e9;
+    for (let i = 0; i < 60 && !canBuyOut(g, target); i++) tick(g);
+    const before = { planes: me.planes.length, routes: me.routes.length, bases: me.bases.length, theirs: target.planes.length };
+    if (canBuyOut(g, target)) {
+      expect(buyOut(g, target.id)).toBe(true);
+      expect(target.alive).toBe(false);
+      expect(me.planes.length).toBe(before.planes + before.theirs);
+      expect(me.bases.length).toBeGreaterThanOrEqual(before.bases);
+      expect(new Set(me.planes.map((p) => p.id)).size).toBe(me.planes.length);
+      expect(new Set(me.routes.map((r) => r.id)).size).toBe(me.routes.length);
+      for (const p of me.planes) for (const j of p.jobs) expect(me.routes.some((r) => r.id === j.r)).toBe(true);
+    }
+    for (let i = 0; i < 60; i++) { botStep(g, "careful"); tick(g); g.fx = []; }
+    expect(badNumbers(g)).toEqual([]);
+  }, 60_000);
+
+  it("a bank rescue comes once, then the airline is closed", () => {
+    const g = start(9, 2);
+    const me = player(g);
+    me.cash = -5e7;
+    let rescue = 0;
+    for (let i = 0; i < 52 * 4 && !g.over; i++) {
+      for (let c = g.cards.length - 1; c >= 0; c--) { if (g.cards[c].t === "rescue") rescue++; resolveCard(g, c, 0); }
+      tick(g);
+      g.fx = [];
+    }
+    expect(g.over?.why).toBe("bankrupt");
+    expect(rescue).toBeLessThanOrEqual(1);
+    expect(badNumbers(g)).toEqual([]);
   });
 });
 
