@@ -1,4 +1,5 @@
 import type { Layout } from "./planes";
+import type { Auto } from "./auto";
 
 export type Mode = "career" | "sandbox" | "daily";
 export type Difficulty = 0 | 1 | 2; // easy, normal, hard
@@ -36,6 +37,10 @@ export interface Plane {
   due: number;
   /** Share of this week's flights that fell out */
   out: number;
+  /** Automation: the old plane this one replaces when it arrives */
+  rep?: number;
+  /** Automation: the region whose manager got it */
+  mgr?: string;
 }
 
 export interface RouteWeek {
@@ -238,6 +243,8 @@ export interface Game {
   /** Best value sent as a score so far */
   best: number;
   lastActive: number;
+  /** Automation settings (none until the player opens the panel) */
+  auto?: Auto;
 }
 
 export const emptyCosts = (): Costs => ({ fuel: 0, crew: 0, maint: 0, fees: 0, service: 0, lease: 0, overhead: 0, interest: 0, other: 0 });

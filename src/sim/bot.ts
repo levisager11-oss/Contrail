@@ -9,9 +9,10 @@ import {
 } from "./game";
 export { routeGuess };
 import { resolveCard } from "./events";
+import { autoOpen, defaultAuto } from "./auto";
 import { type Airline, type Game, type Plane, type Route, yearOf } from "./types";
 
-export type Style = "careful" | "greedy" | "idle";
+export type Style = "careful" | "greedy" | "idle" | "auto";
 
 /** The fares that make the most of a route as it is now. */
 export function tuneFares(g: Game, al: Airline, r: Route): void {
@@ -52,6 +53,19 @@ export function botStep(g: Game, style: Style): void {
   if (style === "idle") return;
   const year = yearOf(g.week);
   const pl = priceLevel(year);
+  // "auto": grows like the greedy bot, and leaves the rest to the automation once it opens.
+  if (style === "auto" && !g.auto && autoOpen(g)) g.auto = { ...defaultAuto(g), renew: true, assign: true, fares: true, reserve: 100_000 * pl };
+  const hands = !(style === "auto" && g.auto);
+  if (hands) handWork(g, me, pl);
+  else {
+    if (g.week % 4 === 0 && me.debt > 0 && me.cash > 300_000 * pl) repay(g, me, me.cash - 200_000 * pl);
+    // What the automation found no work for is sold.
+    if (g.week % 13 === 0) for (const p of [...me.planes]) if (!p.jobs.length && !p.rep && p.ready <= g.week - 8 && me.planes.length > 1) sellPlane(g, me, p.id);
+  }
+  growStep(g, me, style === "auto" ? "greedy" : style, year, pl);
+}
+
+function handWork(g: Game, me: Airline, pl: number): void {
   // Routes whose plane was sold are closed: a later plane may open them again.
   if (g.week % 8 === 5) {
     const flown = new Set<number>();
@@ -89,6 +103,9 @@ export function botStep(g: Game, style: Style): void {
     }
     if (me.debt > 0 && me.cash > 300_000 * pl) repay(g, me, me.cash - 200_000 * pl);
   }
+}
+
+function growStep(g: Game, me: Airline, style: Style, year: number, pl: number): void {
   // Grow.
   const every = style === "greedy" ? 4 : 8;
   if (g.week % every !== 1) return;

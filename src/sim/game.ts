@@ -10,6 +10,7 @@ import {
 } from "./types";
 import { runEvents, startStory } from "./events";
 import { initRivals, runRivals } from "./rivals";
+import { runAuto } from "./auto";
 import { checkGoals } from "./goals";
 
 export const SAVE_VERSION = 1;
@@ -701,6 +702,8 @@ export function tick(g: Game): void {
       takeoverCheck(g);
     } else g.fx.push({ t: "month" });
   }
+  // After the month is closed, so the tools see last month's numbers.
+  runAuto(g);
   const era = eraOf(year);
   if (era !== g.era) {
     g.era = era;

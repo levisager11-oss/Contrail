@@ -56,7 +56,7 @@ function Nav() {
     [{ k: "fleet" }, "plane", T("Fleet", "Flotte"), k === "fleet" || k === "plane" || k === "shop"],
     [{ k: "money" }, "money", T("Money", "Geld"), k === "money"],
     [{ k: "rivals" }, "rivals", T("Rivals", "Rivalen"), k === "rivals"],
-    [{ k: "more" }, "more", T("More", "Mehr"), k === "more" || k === "news" || k === "goals" || k === "settings"],
+    [{ k: "more" }, "more", T("More", "Mehr"), k === "more" || k === "news" || k === "goals" || k === "settings" || k === "auto"],
   ];
   const idle = player(g).planes.filter((p) => p.ready <= g.week && !p.jobs.length).length;
   return (

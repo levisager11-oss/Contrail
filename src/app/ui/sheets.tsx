@@ -13,6 +13,8 @@ import {
 import { bestRouteFor } from "../../sim/bot";
 import { buyoutPrice, canBuyOut, buyOut } from "../../sim/rivals";
 import { GOALS, ACHIEVEMENTS } from "../../sim/goals";
+import { AUTO_FROM, REGIONS, autoOf, autoOpen, defaultAuto, fire, hire, routeRegion, salary, type Brief } from "../../sim/auto";
+import type { Region } from "../../sim/cities";
 import type { Airline, Game, Plane, Route } from "../../sim/types";
 import { yearOf, sumCosts } from "../../sim/types";
 import { S, emit, openSheet, closeSheet, closeAll, sfx, toast, fail, overlay, focusCity, persist, toMenu, applySettings, type Sheet } from "../store";
@@ -643,6 +645,7 @@ function MoreSheet() {
     [{ k: "news" }, "news", T("News", "Nachrichten"), g.news.length ? (getLang() === "de" ? g.news[g.news.length - 1].de : g.news[g.news.length - 1].en) : ""],
     [{ k: "goals" }, "goals", T("Milestones", "Meilensteine"), T("What to aim for next", "Wonach du als Nächstes streben kannst")],
     [{ k: "shop" }, "shop", T("Aircraft shop", "Flugzeug-Shop"), T("New, leased and used planes", "Neue, geleaste und gebrauchte Flugzeuge")],
+    [{ k: "auto" }, "settings", T("Automation", "Automatik"), autoOpen(g) ? T("Tools and managers that do the routine work", "Werkzeuge und eine Leitung für die Routinearbeit") : T(`Opens at ${AUTO_FROM} planes`, `Öffnet ab ${AUTO_FROM} Flugzeugen`)],
     [{ k: "settings" }, "settings", T("Settings", "Einstellungen"), T("Sound, language, look, save and quit", "Ton, Sprache, Aussehen, speichern und beenden")],
   ];
   return (
@@ -650,6 +653,55 @@ function MoreSheet() {
       {items.map(([s, ic, title, sub]) => (
         <button type="button" class="row" onClick={() => openSheet(s, true)}><span class="row-ico"><Icon n={ic} /></span><span class="row-main"><b>{title}</b><small class="clip">{sub}</small></span></button>
       ))}
+    </Frame>
+  );
+}
+
+
+// ---------- Automation ----------
+const RESERVES = [0, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8, 2e8, 5e8, 1e9, 2e9, 5e9, 1e10, 2e10, 5e10];
+function AutoSheet() {
+  const g = g0(), me = player(g);
+  const open = autoOpen(g);
+  const a = open ? autoOf(g) : defaultAuto(g);
+  const up = () => { persist(); emit(); };
+  const ri = RESERVES.reduce((bi, v, i) => (Math.abs(Math.log1p(v) - Math.log1p(a.reserve)) < Math.abs(Math.log1p(RESERVES[bi]) - Math.log1p(a.reserve)) ? i : bi), 0);
+  const counts = new Map<Region, number>();
+  for (const r of me.routes) counts.set(routeRegion(me, r), (counts.get(routeRegion(me, r)) ?? 0) + 1);
+  const regs = REGIONS.filter((r) => counts.get(r) || a.mgr[r]);
+  const wages = REGIONS.reduce((s, r) => s + (a.mgr[r] ? salary(g, me, r) : 0), 0);
+  const Sw = ({ on, set, title, sub }: { on: boolean; set: (v: boolean) => void; title: string; sub: string }) => (
+    <label class="toggle auto-sw"><input type="checkbox" checked={on} onChange={(e) => { set((e.currentTarget as HTMLInputElement).checked); up(); }} /><span><b>{title}</b><small>{sub}</small></span></label>
+  );
+  return (
+    <Frame title={T("Automation", "Automatik")} sub={T("Routine work, done once a month", "Routinearbeit, einmal im Monat erledigt")} icon="settings">
+      {!open ? <Note tone="warn">{T(`Opens when your airline has ${AUTO_FROM} planes. You have ${me.planes.length}.`, `Öffnet, sobald deine Fluggesellschaft ${AUTO_FROM} Flugzeuge hat. Du hast ${me.planes.length}.`)}</Note> : <>
+        <Note>{T("Each tool works on its own once a month and reports in the News. It is a little slower than you: playing by hand still pays.", "Jedes Werkzeug arbeitet einmal im Monat von selbst und meldet sich in den Nachrichten. Es ist etwas langsamer als du: Selbst spielen lohnt sich weiterhin.")}</Note>
+        <div class="lbl">{T("Cash reserve the tools never touch", "Geldreserve, die die Werkzeuge nie antasten")}: <b class="num">{money(a.reserve)}</b>
+          <Slider value={ri} min={0} max={RESERVES.length - 1} step={1} onInput={(i) => { a.reserve = RESERVES[i]; up(); }} label={T("Cash reserve", "Geldreserve")} />
+        </div>
+        <H>{T("Tools", "Werkzeuge")}</H>
+        <Sw on={a.renew} set={(v) => (a.renew = v)} title={T("Renew the fleet", "Flotte erneuern")} sub={T("Tired planes to the workshop, old planes replaced by the newest type of their size; the old one is sold.", "Müde Flugzeuge in die Werft, alte durch den neusten Typ ihrer Grösse ersetzt; das alte wird verkauft.")} />
+        {a.renew ? <div class="auto-sub">
+          <label class="lbl">{T("Workshop below", "Werft unter")} <b class="num">{pct(a.cond)}</b> {T("condition", "Zustand")}<Slider value={a.cond} min={0.3} max={0.8} step={0.05} onInput={(v) => { a.cond = v; up(); }} label={T("Condition", "Zustand")} /></label>
+          <label class="lbl">{T("Replace from", "Ersetzen ab")} <b class="num">{a.age}</b> {T("years", "Jahren")}<Slider value={a.age} min={8} max={30} step={1} onInput={(v) => { a.age = v; up(); }} label={T("Age", "Alter")} /></label>
+          <Seg value={a.lease ? 1 : 0} onChange={(v) => { a.lease = v === 1; up(); }} options={[[0, T("Buy new planes", "Neue kaufen")], [1, T("Lease them", "Leasen")]]} />
+        </div> : null}
+        <Sw on={a.assign} set={(v) => (a.assign = v)} title={T("Assign planes", "Flugzeuge einsetzen")} sub={T("Free and new planes go where they earn most; flights a week follow demand.", "Freie und neue Flugzeuge fliegen, wo sie am meisten verdienen; die Flüge pro Woche folgen der Nachfrage.")} />
+        <Sw on={a.fares} set={(v) => (a.fares = v)} title={T("Fares follow", "Preise anpassen")} sub={T("Fares are set again every month for demand, fuel and rivals.", "Die Preise werden jeden Monat neu auf Nachfrage, Treibstoff und Rivalen abgestimmt.")} />
+        <H>{T("Regional managers", "Regionale Leitung")}</H>
+        <Note>{T("A manager runs a region: opens and closes routes there within a budget and uses the tools above there. Firing is free.", "Eine Leitung führt eine Region: Sie eröffnet und schliesst dort Strecken im Rahmen eines Budgets und nutzt dort die Werkzeuge oben. Entlassen kostet nichts.")}</Note>
+        {regs.length ? regs.map((r) => {
+          const m = a.mgr[r];
+          return (
+            <div class="auto-mgr">
+              <div class="auto-mgr-top"><b>{TT(REGION_NAMES[r])}</b><small class="num">{T(`${counts.get(r) ?? 0} routes`, `${counts.get(r) ?? 0} Strecken`)} · {money(salary(g, me, r))}/{T("wk", "Wo.")}</small></div>
+              <Seg value={m ? m.brief + 1 : 0} onChange={(v) => { if (v === 0) fire(g, r); else hire(g, r, (v - 1) as Brief); up(); }} options={[[0, T("None", "Keine")], [1, T("Careful", "Vorsichtig")], [2, T("Grow", "Wachsen")], [3, T("Profit", "Gewinn")]]} />
+            </div>
+          );
+        }) : <Note>{T("Open routes first: managers work where you fly.", "Eröffne zuerst Strecken: Die Leitung arbeitet, wo du fliegst.")}</Note>}
+        {wages > 0 ? <Note>{T(`Salaries: ${money(wages)} a week.`, `Löhne: ${money(wages)} pro Woche.`)}</Note> : null}
+      </>}
     </Frame>
   );
 }
@@ -702,6 +754,7 @@ export function SheetHost() {
     case "news": return <NewsSheet />;
     case "goals": return <GoalsSheet />;
     case "more": return <MoreSheet />;
+    case "auto": return <AutoSheet />;
     case "settings": return <Frame title={T("Settings", "Einstellungen")} icon="settings"><SettingsBody inGame /></Frame>;
   }
 }

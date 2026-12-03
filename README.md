@@ -10,6 +10,8 @@ airline that spans the world by 2040.
   All makers and models are invented.
 - **Money:** loans, fuel contracts, shares (go public, buy back), a company value that is worked
   out every week, and reports with charts for every month and year.
+- **Automation:** from 10 planes on, tools can renew the fleet, put free planes to work and set fares
+  once a month, and managers can run whole regions for a salary (`src/sim/auto.ts`).
 - **Events:** oil shocks, strikes, storms, booms, new technology. Many come as a card with two
   or three answers.
 - **Rivals:** up to five computer airlines with their own home cities and habits (cheap,

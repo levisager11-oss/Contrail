@@ -7,15 +7,15 @@
   "controls_de": "Tippe auf eine Stadt, dann auf „Neue Strecke“ und eine zweite Stadt. Karte ziehen, mit zwei Fingern oder dem Mausrad zoomen. Die Leiste unten öffnet Strecken, Flotte, Geld, Konkurrenz und mehr. Oben rechts: Pause und Tempo. Tastatur: Leertaste pausiert, 1 bis 3 wählen das Tempo, Esc schliesst ein Fenster.",
   "category": "strategy",
   "engine": "TypeScript",
-  "version": "1.1",
-  "update_title": "Rivals that fight back",
+  "version": "1.2",
+  "update_title": "Automation for big airlines",
   "notes": [
-    "Hard now means hard: rivals chase your best routes, fly them cheaper, move into your home city and grow fast",
-    "Normal: rivals grow steadily and sometimes take on your busiest routes",
-    "Easy: rivals grow slowly and mostly leave your routes alone",
-    "The News tells you when a rival starts flying one of your routes",
-    "The start screen says what each difficulty means",
-    "The daily challenge stays the same for everyone"
+    "New in More: Automation, ready once your airline has 10 planes",
+    "Renew the fleet: tired planes go to the workshop, old ones are replaced by the newest type of their size",
+    "Assign planes: free and new planes go where they earn most, flights follow demand",
+    "Fares follow: fares are set again every month",
+    "Regional managers run a part of the world for you, careful, growing or for profit, for a weekly salary",
+    "Every tool keeps the cash reserve you set and tells you in the News what it did"
   ],
   "score_order": "high",
   "score_format": "points",

@@ -152,6 +152,12 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); }
 .toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.auto-sw > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.auto-sw small { font-size: 12px; color: var(--ink2); }
+.auto-sub { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 8px 32px; }
+.auto-mgr { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.auto-mgr-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.auto-mgr-top small { color: var(--ink2); font-size: 12px; }
 .input { min-height: 44px; padding: 8px 12px; border-radius: var(--btn-radius); border: var(--btn-border); background: var(--panel); color: var(--ink); width: 100%; -webkit-user-select: text; user-select: text; font-size: 16px; }
 
 .plane-art { flex: none; }
