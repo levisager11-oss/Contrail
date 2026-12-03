@@ -176,7 +176,7 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 .table td { text-align: right; padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .table th:first-child, .table td:first-child { text-align: left; }
 
-.chart { width: 100%; display: block; flex: none; background: var(--panel2); border-radius: var(--btn-radius); }
+.chart { width: 100%; display: block; flex: none; background: var(--panel2); border-radius: min(var(--btn-radius), 10px); }
 .c-good { fill: var(--good); } .c-bad { fill: var(--bad); }
 .c-line { stroke: var(--accent); stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .c-area { fill: var(--accent); opacity: 0.16; }

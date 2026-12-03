@@ -392,7 +392,7 @@ export function initStore(): void {
   applySettings();
   // For tests and for looking at later eras: the game's own functions, reachable from the console.
   (window as any).__contrail = {
-    S, emit, startGame, startDaily, toMenu, persist,
+    S, emit, startGame, startDaily, toMenu, persist, applySettings,
     bot(weeks: number, style: "careful" | "greedy" | "idle" = "careful") {
       const g = S.g;
       if (!g) return;
