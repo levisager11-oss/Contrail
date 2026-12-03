@@ -127,7 +127,7 @@ export function Setup() {
           </> : <>
             <div class="lbl">{T("Difficulty", "Schwierigkeit")}
               <Seg value={diff} onChange={(v) => setDiff(v as Difficulty)} options={[[0, T("Easy", "Leicht")], [1, T("Normal", "Normal")], [2, T("Hard", "Schwer")]]} />
-              <small>{[T("More starting money, three rivals, bigger bonuses.", "Mehr Startgeld, drei Rivalen, grössere Boni."), T("Four rivals. The way the game is meant.", "Vier Rivalen. So ist das Spiel gedacht."), T("Little money, five rivals, dearer loans. Has its own list of best scores.", "Wenig Geld, fünf Rivalen, teurere Kredite. Hat eine eigene Bestenliste.")][diff]}</small>
+              <small>{[T("More money, three slow rivals that mostly leave your routes alone.", "Mehr Geld, drei langsame Rivalen, die deine Strecken meist in Ruhe lassen."), T("Four rivals that grow steadily and sometimes fly your routes too.", "Vier Rivalen, die stetig wachsen und manchmal auch deine Strecken fliegen."), T("Little money, five rivals that chase your best routes, fly them cheaper and grow fast. Own best list.", "Wenig Geld, fünf Rivalen, die deine besten Strecken jagen, sie billiger fliegen und schnell wachsen. Eigene Bestenliste.")][diff]}</small>
             </div>
             <label class="toggle"><input type="checkbox" checked={tut} onChange={(e) => setTut((e.currentTarget as HTMLInputElement).checked)} /><span>{T("Show me how to play", "Zeig mir, wie es geht")}</span></label>
           </>}

@@ -23,7 +23,7 @@ airline that spans the world by 2040.
 
 | Mode | What it is | Score |
 | --- | --- | --- |
-| Career | 1955 to 2040, three difficulties | your part of the company's value at the end |
+| Career | 1955 to 2040, three difficulties (the harder, the more the rivals go after your routes) | your part of the company's value at the end |
 | Daily challenge | the same start for everyone on a (UTC) day, ten game years | your part of the company's value after ten years |
 | Sandbox | any start year, plenty of money, rivals if you like | none |
 
@@ -68,7 +68,7 @@ from that list with `npx tsx tools/make-toki.ts`.
   even after 85 years with five rivals). A broken save never stops the game from starting.
 - `tools/bot.ts` plays whole careers for balance checks:
   `npx tsx tools/bot.ts careful 1 nyc 7` (style: careful, greedy, idle; difficulty 0 to 2; home
-  city; seed).
+  city; seed). `tools/matrix.ts` prints one finished career as a line of JSON (score, rank) for comparing difficulties.
 - `tools/shot.mjs` with the `tools/sc-*.mjs` scenes opens the built game in a headless browser
   at any screen size and takes pictures; that is how the pictures in `public/toki/` were made.
 

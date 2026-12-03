@@ -109,6 +109,8 @@ export interface AiState {
   price: number;
   nextMove: number;
   lossWeeks: number;
+  /** A base it opened in the player's home city, to compete there (harder levels) */
+  raid?: number;
 }
 
 export interface Airline {

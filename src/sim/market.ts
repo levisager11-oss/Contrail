@@ -170,6 +170,9 @@ export interface Entrant {
   fare: [number, number, number];
 }
 
+/** How well the computer airlines sell their seats: worse on easy, better on hard (the daily challenge as always). */
+export const rivalEdge = (g: Game) => (g.mode === "daily" ? 1 : g.diff === 0 ? 0.8 : g.diff === 2 && g.airlines[0].planes.length >= 14 ? 1.15 : 1);
+
 /** What an airline offers on a route this week. */
 export function entrantOf(g: Game, al: Airline, r: Route, flown = true): Entrant {
   const cap: [number, number, number] = [0, 0, 0];
@@ -188,14 +191,16 @@ export function entrantOf(g: Game, al: Airline, r: Route, flown = true): Entrant
     }
   }
   const year = yearOf(g.week);
-  const q = legs > 0 ? (0.55 + 0.45 * (comfort / legs)) * Math.pow(speed / legs / eraSpeed(year), 0.4) * (0.75 + al.rep / 200) : 0;
+  const q = legs > 0 ? (0.55 + 0.45 * (comfort / legs)) * Math.pow(speed / legs / eraSpeed(year), 0.4) * (0.75 + al.rep / 200) * (al.ai ? rivalEdge(g) : 1) : 0;
   // Connections: every other route at a base feeds this one.
-  let feed = 0;
+  let feed = 0, most = 0.6;
   for (const base of al.bases) {
     if (base !== r.a && base !== r.b) continue;
     for (const o of al.routes) if (o !== r && (o.a === base || o.b === base)) feed++;
+    // A rival that moved into the player's home city wins over many of the connecting travellers there.
+    if (al.id === 0) for (const o of g.airlines) if (o.ai && o.alive && o.ai.raid === base) most *= 0.45;
   }
-  return { al, route: r, cap, legs, quality: q, hubBonus: 1 + Math.min(0.6, feed * 0.04), fare: r.fare };
+  return { al, route: r, cap, legs, quality: q, hubBonus: 1 + Math.min(most, feed * 0.04), fare: r.fare };
 }
 
 /**

@@ -38,6 +38,55 @@ const LATER = [
 
 const AIM: Record<AiState["kind"], number> = { flag: 1.02, budget: 0.8, luxury: 1.15, regional: 0.95, long: 1.0 };
 
+/**
+ * How the rivals play, by difficulty. Easy: they grow slowly and mostly leave the player's routes alone.
+ * Hard: they go after the player's best routes, fly them cheaper, renew their fleets sooner and grow faster.
+ * The daily challenge keeps the rivals it always had, so every day stays the same for everyone.
+ */
+export interface Temper {
+  /** Skill (better choices, a tighter office) */
+  skill: number;
+  /** Weeks between moves */
+  every: number;
+  /** New planes per move, at most */
+  tries: number;
+  /** How much bigger their fleets may get */
+  size: number;
+  /** How many of the player's best routes they look at, and how much they want them (below 1: they keep away) */
+  hunt: number;
+  want: number;
+  /** Fare on routes they share with the player, as a part of the player's fare (0: no undercutting) */
+  under: number;
+  /** How far below their usual fare they go to beat the player */
+  drop: number;
+  /** Age at which they replace planes */
+  retire: number;
+  /** How many of them open a base in the player's home city, and from which year */
+  raid: number;
+  raidFrom: number;
+  /** They only start on the player once the player has this many planes */
+  grace: number;
+  /** Seats they put on a route they share with the player, as a part of the player's seats */
+  match: number;
+}
+const TEMPER: Temper[] = [
+  { skill: 0.7, every: 11, tries: 1, size: 0.6, hunt: 0, want: 0.3, under: 0, drop: 0, retire: 27, raid: 0, raidFrom: 9999, grace: 999, match: 0 },
+  { skill: 1, every: 6, tries: 1, size: 1.2, hunt: 2, want: 1.3, under: 0.97, drop: 0.08, retire: 25, raid: 1, raidFrom: 1975, grace: 22, match: 0.45 },
+  { skill: 1.3, every: 4, tries: 2, size: 1.8, hunt: 6, want: 2.5, under: 0.94, drop: 0.15, retire: 17, raid: 2, raidFrom: 1962, grace: 14, match: 0.8 },
+];
+const CLASSIC: Temper = { skill: 1, every: 6, tries: 1, size: 1, hunt: 0, want: 1, under: 0, drop: 0, retire: 26, raid: 0, raidFrom: 9999, grace: 999, match: 0 };
+export const temper = (g: Game): Temper => (g.mode === "daily" ? CLASSIC : TEMPER[g.diff] ?? CLASSIC);
+/** Whether the rivals have started to fight the player (a small airline is left alone at first). */
+const onPlayer = (g: Game, tm: Temper) => g.airlines[0].alive && g.airlines[0].planes.length >= tm.grace;
+
+/** The player's routes that earned most lately, best first. */
+function playerBest(g: Game, n: number): Route[] {
+  if (n <= 0) return [];
+  const me = g.airlines[0];
+  const val = (r: Route) => r.hist.slice(-4).reduce((a, b) => a + b, 0);
+  return me.routes.filter((r) => r.hist.length >= 2 && val(r) > 0).sort((a, b) => val(b) - val(a)).slice(0, n);
+}
+
 export function initRivals(g: Game): void {
   const me = g.airlines[0];
   const year = yearOf(g.week);
@@ -46,7 +95,7 @@ export function initRivals(g: Game): void {
   for (let i = 0; i < Math.min(g.opt.rivals, RIVALS.length); i++) {
     const d = RIVALS[i];
     const hubId = CITY[d.hubs[0]].i === me.hub ? d.hubs[1] : d.hubs[0];
-    const skill = [0.75, 1, 1.2][g.diff];
+    const skill = temper(g).skill;
     const al = makeAirline(g.airlines.length, d.name, d.code, d.color, d.color2, CITY[hubId].i, 500_000 * pl * skill);
     al.ai = { kind: d.kind, skill, price: AIM[d.kind], nextMove: g.week + 2 + i * 2, lossWeeks: 0 };
     al.rep = d.kind === "luxury" ? 62 : d.kind === "budget" ? 42 : 52;
@@ -81,6 +130,8 @@ interface Idea { a: number; b: number; t: PlaneType; score: number; rt: number }
 function bestIdea(g: Game, al: Airline, r: Rng, onlyType?: PlaneType): Idea | null {
   const year = yearOf(g.week);
   const cands: { a: number; b: number; s: number }[] = [];
+  const tm = temper(g);
+  const me = g.airlines[0];
   for (const base of al.bases) {
     for (let c = 0; c < CITIES.length; c++) {
       if (c === base || findRoute(al, base, c)) continue;
@@ -89,9 +140,16 @@ function bestIdea(g: Game, al: Airline, r: Rng, onlyType?: PlaneType): Idea | nu
       const dem = baseDemand(base, c, year);
       let rivals = 0;
       for (const o of g.airlines) if (o !== al && o.alive && findRoute(o, base, c)) rivals++;
-      const s = (dem[0] + dem[1] * 2 + dem[2] * 3) * Math.sqrt(d) * wants(al, base, c) / (1 + rivals * 0.8) * (1 + r.bell() * 0.3 / al.ai!.skill);
+      const mine = findRoute(me, base, c) ? (onPlayer(g, tm) || tm.want < 1 ? tm.want : 1) : 1;
+      const s = (dem[0] + dem[1] * 2 + dem[2] * 3) * Math.sqrt(d) * wants(al, base, c) * mine / (1 + rivals * 0.8) * (1 + r.bell() * 0.3 / al.ai!.skill);
       cands.push({ a: base, b: c, s });
     }
+  }
+  // The player's best routes, even far from home: the harder the game, the more they are wanted.
+  for (const pr of playerBest(g, onPlayer(g, tm) ? tm.hunt : 0)) {
+    if (findRoute(al, pr.a, pr.b) || cands.some((c) => (c.a === pr.a && c.b === pr.b) || (c.a === pr.b && c.b === pr.a))) continue;
+    const dem = baseDemand(pr.a, pr.b, year);
+    cands.push({ a: pr.a, b: pr.b, s: (dem[0] + dem[1] * 2 + dem[2] * 3) * Math.sqrt(pr.dist) * tm.want * 1.4 });
   }
   cands.sort((x, y) => y.s - x.s);
   const types = onlyType ? [onlyType] : typesFor(al, year);
@@ -159,7 +217,16 @@ function grow(g: Game, al: Airline, r: Rng, free = false): boolean {
   if (!rr.ok || !rr.route) return false;
   rr.route.fare = [al.ai!.price, al.ai!.price * 1.02, al.ai!.price * 1.05];
   setJob(g, al, plane.id, rr.route.id, idea.rt);
+  if (!free) attackNews(g, al, rr.route);
   return true;
+}
+
+/** Tells the player when a rival starts flying one of their routes. */
+function attackNews(g: Game, al: Airline, rt: Route): void {
+  const me = g.airlines[0];
+  if (!me.alive || !findRoute(me, rt.a, rt.b)) return;
+  const A = CITIES[rt.a], B = CITIES[rt.b];
+  addNews(g, "rival", `${al.name} now flies ${A.name}–${B.name} too, against you.`, `${al.name} fliegt jetzt auch ${A.de}–${B.de}, gegen dich.`);
 }
 
 function placeIdle(g: Game, al: Airline, p: Plane, r: Rng): void {
@@ -184,6 +251,7 @@ function placeIdle(g: Game, al: Airline, p: Plane, r: Rng): void {
     if (rr.ok && rr.route) {
       rr.route.fare = [al.ai!.price, al.ai!.price * 1.02, al.ai!.price * 1.05];
       setJob(g, al, p.id, rr.route.id, idea.rt);
+      attackNews(g, al, rr.route);
       return;
     }
   }
@@ -195,6 +263,7 @@ function move(g: Game, al: Airline, r: Rng): void {
   const ai = al.ai!;
   const year = yearOf(g.week);
   const me = g.airlines[0];
+  const tm = temper(g);
   // The price fighter only shows its teeth once the skies are open.
   // Later, dear fuel and the price on carbon end the days of flying for next to nothing.
   ai.price = ai.kind === "budget" ? (g.open ? 0.78 + Math.max(0, Math.min(0.16, (year - 2018) * 0.012)) : 0.95) : AIM[ai.kind];
@@ -214,8 +283,10 @@ function move(g: Game, al: Airline, r: Rng): void {
       else if (lf < target - 0.07) f *= 0.975;
       rt.fare[c] = Math.max(ai.price - 0.3, Math.min(ai.price + 0.75, f));
     }
-    const mine = findRoute(me, rt.a, rt.b);
+    const mine = me.alive ? findRoute(me, rt.a, rt.b) : undefined;
     if (mine && ai.kind === "budget" && g.open) rt.fare[0] = Math.max(0.5, Math.min(rt.fare[0], mine.fare[0] * 0.94));
+    // Against the player: a little cheaper (normal) or clearly cheaper (hard), in every class.
+    if (mine && tm.under > 0 && g.open && onPlayer(g, tm)) for (let c = 0; c < 3; c++) rt.fare[c] = Math.max(Math.min(rt.fare[c], ai.price - tm.drop), Math.min(rt.fare[c], mine.fare[c] * tm.under));
   }
   // Routes that have lost money for half a year go.
   for (const rt of [...al.routes]) {
@@ -224,7 +295,7 @@ function move(g: Game, al: Airline, r: Rng): void {
   // Old planes go when they cost more than they bring.
   for (const p of [...al.planes]) {
     const age = (g.week - p.born) / 52;
-    if (p.ready <= g.week && (age > 26 || (age > 20 && p.cond < 0.5)) && al.planes.length > 2) sellPlane(g, al, p.id);
+    if (p.ready <= g.week && (age > tm.retire || (age > tm.retire - 6 && p.cond < 0.5)) && al.planes.length > 2) sellPlane(g, al, p.id);
   }
   for (const p of al.planes) if (p.ready <= g.week && !p.jobs.length && p.down <= g.week) placeIdle(g, al, p, r);
   // A route no plane flies any more is given up: the planners may open it again with a new plane.
@@ -251,10 +322,23 @@ function move(g: Game, al: Airline, r: Rng): void {
   const waiting = al.planes.filter((p) => p.ready > g.week).length;
   const earning = al.p52.length < 20 || al.p52.slice(-13).reduce((a, b) => a + b, 0) > 0;
   const healthy = al.cash > 120_000 * pl && al.redWeeks === 0 && earning;
-  const cap = Math.min(110, Math.round(6 + (year - 1955) * 2.2 * ai.skill));
-  if (healthy && waiting < 2 && al.planes.length < cap) {
-    const tries = ai.skill > 1.1 ? 2 : 1;
+  // Before they turn on the player, the harder levels grow the usual way; the easy one is slow from the start.
+  const hot = tm.size < 1 || onPlayer(g, tm);
+  const size = hot ? tm.size : 1;
+  const cap = Math.min(Math.round(110 * Math.max(1, size)), Math.round((6 + (year - 1955) * 2.2 * ai.skill) * size));
+  if (healthy && waiting < 1 + (hot ? tm.tries : 1) && al.planes.length < cap) {
+    const tries = hot ? tm.tries : 1;
     for (let i = 0; i < tries; i++) if (!grow(g, al, r)) break;
+  }
+  // They put more seats on the routes they share with the player, where the player has many more.
+  if (tm.match > 0 && onPlayer(g, tm) && healthy) press(g, al, tm);
+  // On the harder levels some of them come to the player's home city, to fly from there too.
+  if (tm.raid && onPlayer(g, tm) && year >= tm.raidFrom && !al.bases.includes(me.hub) && al.bases.length < 4 && healthy) {
+    const there = g.airlines.filter((o) => o.ai && o.alive && o.bases.includes(me.hub)).length;
+    if (there < tm.raid && canPay(g, al, baseCost(g, me.hub) * 2) && openBase(g, al, me.hub).ok) {
+      ai.raid = me.hub;
+      addNews(g, "rival", `${al.name} opens a base in ${CITIES[me.hub].name}, your home: expect them on your routes.`, `${al.name} eröffnet eine Basis in ${CITIES[me.hub].de}, deiner Heimat: Rechne mit ihr auf deinen Strecken.`);
+    }
   }
   // A second home, once the airline is big.
   if (al.planes.length >= 10 * al.bases.length && al.bases.length < 4 && healthy) {
@@ -269,7 +353,37 @@ function move(g: Game, al: Airline, r: Rng): void {
     }
     if (best >= 0 && canPay(g, al, baseCost(g, best) * 2)) openBase(g, al, best);
   }
-  ai.nextMove = g.week + Math.round([9, 6, 4][g.diff] + r.range(0, 3));
+  ai.nextMove = g.week + Math.round((hot || tm.every > 6 ? tm.every : 6) + r.range(0, 3));
+}
+
+const seatsOn = (rt: Route) => rt.last.cap[0] + rt.last.cap[1] + rt.last.cap[2];
+
+/** One more plane for the shared route where the rival is furthest behind the player. */
+function press(g: Game, al: Airline, tm: Temper): void {
+  const me = g.airlines[0];
+  const year = yearOf(g.week);
+  let worst: Route | null = null, gap = 0;
+  for (const rt of al.routes) {
+    const mine = findRoute(me, rt.a, rt.b);
+    if (!mine || al.planes.some((p) => p.ready > g.week && p.jobs.some((j) => j.r === rt.id))) continue;
+    const d = seatsOn(mine) * tm.match - seatsOn(rt);
+    if (d > gap) { gap = d; worst = rt; }
+  }
+  if (!worst) return;
+  let best: { t: PlaneType; rt: number; score: number } | null = null;
+  for (const t of typesFor(al, year)) {
+    if (canFly(g, t, worst.a, worst.b) !== "ok") continue;
+    const rtMax = Math.floor(weeklyHours(t) / tripHours(t, worst.dist));
+    if (rtMax < 1) continue;
+    const rt = Math.max(1, Math.min(rtMax, Math.round(gap / (t.seats * 2))));
+    const score = rt * t.seats * 2 / gap - (t.seats * 2 * rt > gap * 1.6 ? 1 : 0) - leaseRate(g, t) / (listPrice(t, year) * 0.01);
+    if (!best || score > best.score) best = { t, rt, score };
+  }
+  if (!best) return;
+  const how = al.cash > listPrice(best.t, year) * 0.8 ? "buy" : "lease";
+  const res = orderPlane(g, al, best.t.id, how, layoutFor(al, best.t, year));
+  const plane = res.ok ? res.plane : orderPlane(g, al, best.t.id, "lease", layoutFor(al, best.t, year)).plane;
+  if (plane) setJob(g, al, plane.id, worst.id, best.rt);
 }
 
 export function runRivals(g: Game): void {
@@ -294,7 +408,7 @@ export function runRivals(g: Game): void {
       const al = makeAirline(g.airlines.length, d.name, d.code, d.color, d.color2, hub.i, 3_000_000 * pl);
       const kinds: AiState["kind"][] = ["budget", "regional", "flag", "long", "luxury"];
       const kind = g.open ? r.pick(kinds) : r.pick(kinds.slice(1));
-      al.ai = { kind, skill: [0.75, 1, 1.2][g.diff], price: AIM[kind], nextMove: g.week + 3, lossWeeks: 0 };
+      al.ai = { kind, skill: temper(g).skill, price: AIM[kind], nextMove: g.week + 3, lossWeeks: 0 };
       al.wage = kind === "luxury" ? 1.08 : kind === "budget" ? 0.85 : 1;
       g.airlines.push(al);
       for (let k = 0; k < 4; k++) grow(g, al, r, true);
