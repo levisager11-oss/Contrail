@@ -74,9 +74,9 @@ export function arc(a: number, b: number): Float32Array {
   p = new Float32Array(pts.length * 2);
   for (let i = 0; i < pts.length; i++) {
     p[i * 2] = xOf(pts[i][0]);
-    // Routes over the far north bend gently below the map's edge instead of running along it.
+    // Routes over the far north or far south bend gently inside the map's edge instead of running along it.
     const lat = pts[i][1];
-    p[i * 2 + 1] = yOf(Math.max(-57, lat > 66 ? 66 + 13.5 * (1 - Math.exp(-(lat - 66) / 13.5)) : lat));
+    p[i * 2 + 1] = yOf(lat > 66 ? 66 + 13.5 * (1 - Math.exp(-(lat - 66) / 13.5)) : lat < -40 ? -40 - 17 * (1 - Math.exp((lat + 40) / 17)) : lat);
   }
   arcCache.set(key, p);
   return p;

@@ -5,6 +5,8 @@ export default async function ({ page }) {
   const out = process.env.OUT;
   await page.getByRole("button", { name: /Continue|Weiter/ }).first().click();
   await page.waitForTimeout(700);
+  // Saves from before a rival was renamed still carry the old name.
+  await page.evaluate(() => { for (const a of window.__contrail.S.g.airlines) if (a.name === "Crownair") { a.name = "Kingsmere"; a.code = "KM"; } });
   const years = +(process.env.YEARS || 0);
   if (years) await page.evaluate((y) => window.__contrail.bot(y * 52), years);
   const set = (sheet, opts = {}) => page.evaluate(({ sheet, opts }) => {
@@ -46,6 +48,7 @@ export default async function ({ page }) {
     await fitAll();
   } else if (what === "future") {
     await set(null, { rivals: true });
+    await page.addStyleTag({ content: ".ticker{display:none!important}" });
     await fitAll();
   }
   await page.waitForTimeout(1200);

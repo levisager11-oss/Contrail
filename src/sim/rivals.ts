@@ -22,7 +22,7 @@ export interface RivalDef {
 }
 
 export const RIVALS: RivalDef[] = [
-  { name: "Crownair", code: "CR", color: "#b3202a", color2: "#f4d58d", hubs: ["lon", "par"], kind: "flag", en: "The proud old flag carrier. Flies everywhere, cuts no prices.", de: "Die stolze alte Staatslinie. Fliegt überallhin, senkt keine Preise." },
+  { name: "Kingsmere", code: "KM", color: "#b3202a", color2: "#f4d58d", hubs: ["lon", "par"], kind: "flag", en: "The proud old flag carrier. Flies everywhere, cuts no prices.", de: "Die stolze alte Staatslinie. Fliegt überallhin, senkt keine Preise." },
   { name: "Budgie Air", code: "BG", color: "#f2a900", color2: "#1b1b1b", hubs: ["dfw", "chi"], kind: "budget", en: "The price fighter. Packs its planes full and undercuts everyone.", de: "Der Preisbrecher. Packt seine Flugzeuge voll und unterbietet alle." },
   { name: "Aurora Orient", code: "AO", color: "#6a3fa0", color2: "#f6c1d8", hubs: ["tyo", "osa"], kind: "luxury", en: "Silk, tea and wide seats. Expensive and loved for it.", de: "Seide, Tee und breite Sitze. Teuer und dafür geliebt." },
   { name: "Sabiá", code: "SB", color: "#1f8a4c", color2: "#ffe14d", hubs: ["gru", "eze"], kind: "regional", en: "Knows every runway of its continent.", de: "Kennt jede Piste ihres Kontinents." },
