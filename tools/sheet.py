@@ -10,4 +10,6 @@ rows = (len(ims) + cols - 1) // cols
 sheet = Image.new("RGB", (cols * (w + 8), rows * (h + 8)), (255, 0, 255))
 for n, im in enumerate(ims):
     sheet.paste(im, ((n % cols) * (w + 8), (n // cols) * (h + 8)))
+if sheet.width > 3200:
+    sheet = sheet.resize((3200, sheet.height * 3200 // sheet.width), Image.LANCZOS)
 sheet.save(out)
