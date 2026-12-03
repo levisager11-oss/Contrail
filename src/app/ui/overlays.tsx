@@ -115,7 +115,7 @@ function OverOverlay() {
           <div class="stat"><div class="stat-l">{T("Rank", "Rang")}</div><div class="stat-v num">{why === "end" ? rank : "–"} / {list.length}</div></div>
           <div class="stat"><div class="stat-l">{T("Years", "Jahre")}</div><div class="stat-v num">{yearOf(g.week) - yearOf(g.start)}</div></div>
           <div class="stat"><div class="stat-l">{T("Eras lived", "Epochen erlebt")}</div><div class="stat-v num">{Math.max(1, eras)}</div></div>
-          <div class="stat"><div class="stat-l">{T("Milestones", "Meilensteine")}</div><div class="stat-v num">{GOALS.filter((x) => g.flags[x.id]).length} / {GOALS.length}</div></div>
+          {g.mode === "daily" ? <div class="stat"><div class="stat-l">{T("Badges", "Abzeichen")}</div><div class="stat-v num">{Object.keys(g.flags).filter((k) => k.startsWith("a:")).length}</div></div> : <div class="stat"><div class="stat-l">{T("Milestones", "Meilensteine")}</div><div class="stat-v num">{GOALS.filter((x) => g.flags[x.id]).length} / {GOALS.length}</div></div>}
         </div>
         {list.length > 1 ? <ol class="ranks">{list.slice(0, 6).map((a) => <li class={a.id === 0 ? "me" : ""}><i class="dot" style={{ background: a.color }} /><span>{a.name}</span><b class="num">{a.id === 0 && why !== "end" ? "–" : money(a.value)}</b></li>)}</ol> : null}
         <div class="btn-row">
