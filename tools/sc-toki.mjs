@@ -8,9 +8,16 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto("http://localhost:5185/");
 const f = page.frameLocator("#g");
-await f.getByRole("button", { name: /New career/ }).click();
-await f.getByText(/Show me how to play/).click();
-await f.getByRole("button", { name: /Take off/ }).click();
+if (process.env.MODE === "daily") {
+  await f.getByRole("button", { name: /Play today's challenge/ }).click();
+  await page.waitForTimeout(400);
+  const go = f.getByRole("button", { name: /Take off|Start|Let's go|Begin/ });
+  if (await go.count()) await go.first().click();
+} else {
+  await f.getByRole("button", { name: /New career/ }).click();
+  await f.getByText(/Show me how to play/).click();
+  await f.getByRole("button", { name: /Take off/ }).click();
+}
 await page.waitForTimeout(500);
 const frame = page.frames().find((x) => x.url().includes("5184"));
 const years = Number(process.env.YEARS || 86);

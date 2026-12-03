@@ -196,7 +196,8 @@ function move(g: Game, al: Airline, r: Rng): void {
   const year = yearOf(g.week);
   const me = g.airlines[0];
   // The price fighter only shows its teeth once the skies are open.
-  ai.price = ai.kind === "budget" ? (g.open ? 0.78 : 0.95) : AIM[ai.kind];
+  // Later, dear fuel and the price on carbon end the days of flying for next to nothing.
+  ai.price = ai.kind === "budget" ? (g.open ? 0.78 + Math.max(0, Math.min(0.16, (year - 2018) * 0.012)) : 0.95) : AIM[ai.kind];
   const target = ai.kind === "budget" ? (g.open ? 0.84 : 0.8) : ai.kind === "luxury" ? 0.72 : 0.78;
   // Fares: follow how full the planes are.
   for (const rt of al.routes) {
