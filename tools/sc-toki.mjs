@@ -25,6 +25,7 @@ for (let y = 0; y < years; y++) {
   const over = await frame.evaluate((process_style) => { const c = window.__contrail; c.live(52, process_style); return !!c.S.g.over; }, process.env.STYLE || "greedy");
   if (over) break;
 }
+console.log("game:", await frame.evaluate(() => { const g = window.__contrail.S.g, me = g.airlines[0]; return JSON.stringify({ seed: g.seed, diff: g.diff, hub: me.hub, week: g.week, over: g.over, planes: me.planes.length, cash: Math.round(me.cash), debt: Math.round(me.debt) }); }));
 await frame.evaluate(() => window.__contrail.persist());
 await page.waitForTimeout(1500);
 const log = await page.evaluate(() => window.tokiLog);
