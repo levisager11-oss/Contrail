@@ -5,7 +5,7 @@ import { PLANE, listPrice, weeklyHours, type PlaneType } from "./planes";
 import { baseDemand, dist, forecast, tripHours } from "./market";
 import {
   borrow, canFly, closeRoute, creditLimit, findRoute, leaseRate, onSale, openRoute, orderPlane, player, repay, sellPlane, setJob,
-  tick, defaultLayout, baseCost, openBase,
+  tick, defaultLayout, baseCost, openBase, overhaul, overhaulCost,
 } from "./game";
 import { resolveCard } from "./events";
 import { type Airline, type Game, type Plane, type Route, yearOf } from "./types";
@@ -73,6 +73,13 @@ export function botStep(g: Game, style: Style): void {
     const flown = new Set<number>();
     for (const p of me.planes) for (const j of p.jobs) flown.add(j.r);
     for (const rt of [...me.routes]) if (!flown.has(rt.id) && g.week - rt.open > 12) closeRoute(g, me, rt.id);
+  }
+  // Tired planes go to the workshop, a few at a time.
+  if (g.week % 8 === 3) {
+    const tired = me.planes.filter((p) => p.cond < 0.45 && p.ready <= g.week && p.down <= g.week).sort((a, b) => a.cond - b.cond);
+    for (const p of tired.slice(0, Math.max(1, Math.ceil(me.planes.length / 8)))) {
+      if (me.cash > overhaulCost(g, p) * 6) overhaul(g, me, p.id);
+    }
   }
   // Planes without work get the best route they can fly.
   for (const p of me.planes) {

@@ -8,7 +8,7 @@ import { forecast, maxTrips, tripHours, planeAge, otherSeats, baseDemand, hoursU
 import {
   player, routeOf, planeOf, findRoute, planeValue, valueParts, scoreOf, creditLimit, loanRate, baseCost, onSale, canFly, leaseRate, deliveryWeeks, newPrice,
   orderPlane, buyUsed, sellPlane, refitCost, setLayout, overhaulCost, overhaul, closeRoute, setJob, setFare, openBase, borrow, repay, fuelOffer, signFuel,
-  sharePrice, canGoPublic, sellShares, buyShares, defaultLayout, seatsTotal, canLease, orderSlots,
+  sharePrice, canGoPublic, sellShares, buyShares, defaultLayout, seatsTotal, canLease, orderSlots, canPay,
 } from "../../sim/game";
 import { bestRouteFor } from "../../sim/bot";
 import { buyoutPrice, canBuyOut, buyOut } from "../../sim/rivals";
@@ -253,9 +253,22 @@ function FleetSheet() {
   const g = g0(), me = player(g);
   const list = [...me.planes].sort((a, b) => (a.jobs.length ? 1 : 0) - (b.jobs.length ? 1 : 0) || a.id - b.id);
   const seats = me.planes.reduce((s, p) => s + seatsTotal(p), 0);
+  const tired = me.planes.filter((p) => p.cond < 0.5 && p.ready <= g.week && p.down <= g.week).sort((a, b) => a.cond - b.cond);
+  const wornAll = tired.length;
+  const worn = tired.slice(0, Math.max(1, Math.ceil(me.planes.length / 6)));
+  const wornCost = worn.reduce((s, p) => s + overhaulCost(g, p), 0);
   return (
     <Frame title={T("Fleet", "Flotte")} sub={T(`${me.planes.length} planes · ${int(seats)} seats`, `${me.planes.length} Flugzeuge · ${int(seats)} Sitze`)} icon="plane"
       foot={<Btn kind="main" wide tut="6" onClick={() => openSheet({ k: "shop" }, true)}><Icon n="shop" size={18} /> {T("Buy or lease planes", "Flugzeuge kaufen oder leasen")}</Btn>}>
+      {worn.length ? <>
+        <Btn disabled={!canPay(g, me, wornCost)} onClick={() => {
+          let n = 0;
+          for (const p of worn) if (overhaul(g, me, p.id).ok) n++;
+          if (n) { sfx("stamp"); toast(T(`${n} ${n === 1 ? "plane is" : "planes are"} in the workshop for three weeks.`, `${n} ${n === 1 ? "Flugzeug ist" : "Flugzeuge sind"} drei Wochen in der Werft.`), "good"); }
+          emit();
+        }}>{T(`Overhaul the ${worn.length === 1 ? "plane" : worn.length + " planes"} in the worst shape`, worn.length === 1 ? "Das Flugzeug im schlechtesten Zustand überholen" : `Die ${worn.length} Flugzeuge im schlechtesten Zustand überholen`)} · {money(wornCost)}</Btn>
+        <Note>{T(`${wornAll} of your planes are below half condition: they break down more often. Only a sixth of the fleet goes to the workshop at a time, so the rest keeps flying.`, `${wornAll} deiner Flugzeuge sind unter halbem Zustand: Sie haben öfter Pannen. Es geht immer nur ein Sechstel der Flotte in die Werft, damit der Rest weiterfliegt.`)}</Note>
+      </> : null}
       {list.map((p) => {
         const t = PLANE[p.t], st = planeStatus(g, p);
         return (
