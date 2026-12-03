@@ -636,19 +636,24 @@ export class WorldMap {
     const zoomW = Math.min(1.5, Math.max(0.8, this.k / this.minK() / 2.2));
     c.lineCap = "round";
     c.lineJoin = "round";
+    const served = new Set<number>();
+    for (const p of me.planes) for (const j of p.jobs) served.add(j.r);
+    // A big network would paint the map solid: its lines get thinner and its glow fainter.
+    const thin = served.size > 14 ? Math.max(0.42, Math.sqrt(14 / served.size)) : 1;
     const pass = (glow: boolean) => {
       for (const r of me.routes) {
-        const flying = r.last.legs > 0 || me.planes.some((p) => p.jobs.some((j) => j.r === r.id));
+        const flying = r.last.legs > 0 || served.has(r.id);
         const isSel = r.id === sel;
-        const wd = (L.routeW + Math.min(2, (r.last.legs || 0) / 28)) * zoomW * (isSel ? 1.7 : 1);
+        if (glow && !flying && !isSel) continue;
+        const wd = flying || isSel ? (L.routeW + Math.min(2, (r.last.legs || 0) / 28)) * zoomW * (isSel ? 1.7 : thin) : 1;
         c.beginPath();
         this.arcPath(c, arc(r.a, r.b));
         if (glow) {
-          c.globalAlpha = 0.22;
-          c.lineWidth = wd + L.glow;
+          c.globalAlpha = isSel ? 0.3 : 0.22 * thin * thin;
+          c.lineWidth = wd + L.glow * (isSel ? 1 : thin);
           c.setLineDash([]);
         } else {
-          c.globalAlpha = flying ? 1 : 0.5;
+          c.globalAlpha = flying || isSel ? (isSel ? 1 : 0.55 + 0.45 * thin) : 0.4;
           c.lineWidth = wd;
           c.setLineDash(flying ? L.dash : [2, 6]);
         }

@@ -5,7 +5,7 @@ import { PLANE, listPrice, weeklyHours, type PlaneType } from "./planes";
 import { baseDemand, dist, forecast, maxTrips, tripHours } from "./market";
 import {
   borrow, canFly, canPay, closeRoute, creditLimit, findRoute, leaseRate, onSale, openRoute, orderPlane, player, repay, sellPlane, setFare, setJob,
-  signFuel, tick, defaultLayout,
+  signFuel, tick, defaultLayout, baseCost, openBase,
 } from "./game";
 import { resolveCard } from "./events";
 import { type Airline, type Game, type Plane, type Route, yearOf } from "./types";
@@ -25,7 +25,7 @@ export function tuneFares(g: Game, al: Airline, r: Route): void {
   }
 }
 
-function bestRouteFor(g: Game, al: Airline, t: PlaneType, plane?: Plane): { a: number; b: number; profit: number; rt: number } | null {
+export function bestRouteFor(g: Game, al: Airline, t: PlaneType, plane?: Plane): { a: number; b: number; profit: number; rt: number } | null {
   const year = yearOf(g.week);
   let best: { a: number; b: number; profit: number; rt: number } | null = null;
   const cands: { a: number; b: number; s: number }[] = [];
@@ -101,10 +101,24 @@ export function botStep(g: Game, style: Style): void {
   for (const t of onSale(year)) {
     const idea = bestRouteFor(g, me, t);
     if (!idea) continue;
-    const score = idea.profit - leaseRate(g, t) * (style === "greedy" ? 1.05 : 1.4);
+    const score = idea.profit - leaseRate(g, t) * (style === "greedy" ? 1.05 : 1.25);
     if (!best || score > best.score) best = { t, a: idea.a, b: idea.b, rt: idea.rt, score };
   }
-  if (!best || best.score <= 0) return;
+  if (!best || best.score <= 0) {
+    // Nothing left to open from the bases it has: a new base where it already flies to.
+    if (me.bases.length < 8 && me.planes.length >= 8 * me.bases.length) {
+      let city = -1, top = 0;
+      for (const r of me.routes) {
+        for (const c of [r.a, r.b]) {
+          if (me.bases.includes(c) || Math.min(...me.bases.map((b) => dist(b, c))) < 1500) continue;
+          const d = r.last.dem[0] + r.last.dem[1] + r.last.dem[2];
+          if (d > top) { top = d; city = c; }
+        }
+      }
+      if (city >= 0 && me.cash > baseCost(g, city) * 3) openBase(g, me, city);
+    }
+    return;
+  }
   const price = listPrice(best.t, year);
   const buffer = (style === "greedy" ? 60_000 : 200_000) * pl;
   let res;
@@ -116,9 +130,9 @@ export function botStep(g: Game, style: Style): void {
   void canPay; void maxTrips; void signFuel; void setFare;
 }
 
-export function runBot(g: Game, style: Style, onYear?: (g: Game, year: number) => void): Game {
+export function runBot(g: Game, style: Style, onYear?: (g: Game, year: number) => void, until = 9999): Game {
   let y = yearOf(g.week);
-  while (!g.over) {
+  while (!g.over && y < until) {
     botStep(g, style);
     tick(g);
     const ny = yearOf(g.week);

@@ -3,7 +3,7 @@ import { CITIES, CITY } from "./cities";
 import { baseRate, END_YEAR, eraOf, fuelBase, priceLevel } from "./econ";
 import { Rng } from "./rng";
 import { PLANE, PLANES, listPrice, seatsOf, weeklyHours, type Layout, type PlaneType } from "./planes";
-import { airportClass, crewCost, dist, fits, maxTrips, planeAge, runMarkets, tripHours, TUNE } from "./market";
+import { airportClass, crewCost, dist, fits, headOffice, maxTrips, planeAge, runMarkets, tripHours, TUNE, weekRevenue } from "./market";
 import {
   type Airline, type Card, type Difficulty, type Game, type Mode, type News, type Options, type Period, type Plane, type Route,
   emptyCosts, emptyWeek, monthOf, sumCosts, weekOfYear, woy, yearOf,
@@ -77,7 +77,7 @@ export function newGame(o: NewGame): Game {
   const year = o.year ?? 1955;
   const start = weekOfYear(year);
   const pl = priceLevel(year);
-  const cash = o.cash ?? [900_000, 620_000, 420_000][o.diff] * pl;
+  const cash = o.cash ?? [700_000, 450_000, 300_000][o.diff] * pl;
   const hub = CITY[o.hub]?.i ?? 0;
   const g: Game = {
     v: SAVE_VERSION, seed: o.seed, rs: o.seed >>> 0 || 1, week: start, start,
@@ -188,8 +188,13 @@ export function pay(g: Game, al: Airline, amount: number, kind: keyof Period["co
   if (kind) al.cur.costs[kind] += amount;
 }
 
+/** The makers build for their big customers first: how many new planes an airline can have on order at once. */
+export const orderSlots = (g: Game, al: Airline) => Math.min(12, 1 + Math.floor(al.planes.filter((p) => p.ready <= g.week).length / 6));
+/** Lessors hand an airline at most as many planes as it owns, plus one. */
+export const leaseRoom = (al: Airline) => 1 + al.planes.filter((p) => p.own).length - al.planes.filter((p) => !p.own).length;
+export const canLease = (al: Airline) => leaseRoom(al) > 0;
 export function leaseRate(g: Game, t: PlaneType): number {
-  return listPrice(t, yearOf(g.week)) * 0.0027;
+  return listPrice(t, yearOf(g.week)) * 0.0034;
 }
 export function deliveryWeeks(g: Game, t: PlaneType): number {
   const year = yearOf(g.week);
@@ -209,13 +214,16 @@ export function orderPlane(g: Game, al: Airline, typeId: string, how: "buy" | "l
   if (how === "buy") {
     const price = newPrice(g, t);
     const down = price * 0.3;
-    if (!canPay(g, al, down)) return no("money");
+    if (al.planes.filter((p) => p.own && p.ready > g.week).length >= orderSlots(g, al)) return no("slots");
+    // The maker wants to see that the whole price can be paid, with the bank's help if need be.
+    if (!canPay(g, al, price)) return no("money");
     pay(g, al, down);
     const p = makePlane(al, t, g.week, g.week + deliveryWeeks(g, t), true, layout);
     p.due = price - down;
     al.planes.push(p);
     return { ok: true, plane: p };
   }
+  if (!canLease(al)) return no("lessor");
   const rate = leaseRate(g, t);
   if (!canPay(g, al, rate * 8)) return no("money");
   pay(g, al, rate * 8, "lease");
@@ -446,7 +454,8 @@ function fleetWeek(g: Game, al: Airline, r: Rng): void {
       p.out = r.range(0.3, 1);
       const c = listPrice(t, year) * 0.004 * r.range(0.5, 1.5);
       pay(g, al, c, "maint");
-      al.rep = Math.max(0, al.rep - 0.6 * p.out);
+      // One cancelled plane of three is the talk of the town; one of a hundred is not.
+      al.rep = Math.max(0, al.rep - (2.4 * p.out) / Math.max(4, al.planes.length));
       if (al.id === 0) {
         g.flags.breakdowns = (g.flags.breakdowns || 0) + 1;
         addNews(g, "bad", `A ${t.name} (no. ${p.id}) broke down: flights were cancelled, repairs cost $${Math.round(c).toLocaleString("en-US")}.`, `Eine ${t.name} (Nr. ${p.id}) hatte eine Panne: Flüge fielen aus, die Reparatur kostete ${Math.round(c).toLocaleString("de-CH")} $.`);
@@ -474,7 +483,7 @@ function moneyWeek(g: Game, al: Airline, weekRev: number): void {
   const year = yearOf(g.week);
   const pl = priceLevel(year);
   const active = al.planes.filter((p) => p.ready <= g.week).length;
-  const over = (pl * (500 + 520 * Math.pow(active, 1.12)) + weekRev * 0.07) * TUNE.costs + stationCosts(g, al);
+  const over = (pl * (150 + 350 * Math.pow(active, 1.2)) + weekRev * 0.07) * TUNE.costs + stationCosts(g, al);
   pay(g, al, over, "overhead");
   const rate = loanRate(g, al);
   let interest = (al.debt * rate) / 52;
@@ -532,7 +541,16 @@ function solvency(g: Game, al: Airline): void {
       }
     }
   } else if (al.redWeeks >= 30) {
-    failAirline(g, al, "bankrupt");
+    if (!al.rescued) {
+      // Its home country does not let it die the first time: half the fleet goes, the debts are taken over.
+      al.rescued = true;
+      al.redWeeks = 0;
+      const old = [...al.planes].sort((a, b) => a.born - b.born);
+      for (const p of old.slice(0, Math.floor(old.length / 2))) sellPlane(g, al, p.id);
+      al.debt = 0;
+      al.cash = 400_000 * priceLevel(yearOf(g.week));
+      addNews(g, "rival", `${al.name} was about to go under. Its government stepped in: half the fleet is gone, the debts are paid.`, `${al.name} stand vor dem Aus. Die Regierung sprang ein: Die halbe Flotte ist weg, die Schulden sind bezahlt.`);
+    } else failAirline(g, al, "bankrupt");
   }
 }
 
@@ -577,9 +595,9 @@ export function tick(g: Game): void {
     const a = al as any;
     moneyWeek(g, al, 0);
     // Overhead as a share of revenue, counted after the routes ran.
-    let rev = 0;
-    for (const rt of al.routes) rev += rt.last.rev;
-    pay(g, al, rev * 0.07 * TUNE.costs, "overhead");
+    const rev = weekRevenue(al);
+    // The computer airlines run a tighter office, the more so the harder the game.
+    pay(g, al, rev * headOffice(rev, year) * TUNE.costs * (al.ai ? 1.2 - 0.3 * al.ai.skill : 1), "overhead");
     // Reputation drifts towards what the airline offers.
     let comfort = 0, n = 0;
     for (const p of al.planes) if (p.ready <= g.week) { comfort += PLANE[p.t].comfort + (p.lay.b + p.lay.f) * 0.1 - Math.min(0.2, planeAge(g, p) * 0.006); n++; }
@@ -594,6 +612,8 @@ export function tick(g: Game): void {
     const tot = c.rev - sumCosts(c.costs);
     const net = tot - al.wkAcc;
     al.wkAcc = tot;
+    // Until the skies open, the computer airlines are their countries' pride: the state covers most of a bad week.
+    if (al.ai && !g.open && net < 0) al.cash -= net * 0.85;
     al.p52.push(Math.round(net));
     if (al.p52.length > 52) al.p52.shift();
     al.value = companyValue(g, al);

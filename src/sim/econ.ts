@@ -21,8 +21,10 @@ export const priceLevel = (y: number) => at(PRICE, y);
 const YIELD: Curve = [[1955, 1], [1960, 0.97], [1965, 0.92], [1970, 0.8], [1975, 0.7], [1980, 0.6], [1985, 0.55], [1990, 0.49], [1995, 0.43], [2000, 0.37], [2005, 0.31], [2010, 0.3], [2015, 0.285], [2020, 0.26], [2030, 0.235], [2040, 0.2]];
 /** What a usual ticket costs, in the money of its year, for a distance in km (economy, one way). */
 export function refFare(km: number, year: number): number {
-  return (11 + 0.05 * km) * priceLevel(year) * at(YIELD, year);
+  return (22 + 0.045 * km) * fareLevel(year);
 }
+/** How ticket prices moved since 1955: they rose far less than everything else. An airline's running costs follow them. */
+export const fareLevel = (y: number) => priceLevel(y) * at(YIELD, y);
 
 const FLY: Curve = [[1955, 0.105], [1960, 0.16], [1965, 0.24], [1970, 0.34], [1975, 0.42], [1980, 0.52], [1985, 0.6], [1990, 0.7], [1995, 0.78], [2000, 0.88], [2005, 0.96], [2010, 1.03], [2015, 1.12], [2020, 1.2], [2030, 1.36], [2040, 1.5]];
 /** How readily people fly compared with 2010 */
@@ -32,7 +34,7 @@ const TOUR: Curve = [[1955, 0.05], [1965, 0.16], [1975, 0.34], [1985, 0.52], [19
 export const tourGrowth = (y: number) => at(TOUR, y);
 
 // Fuel in dollars per litre, in the money of its year, without the shocks that events add.
-const FUEL: Curve = [[1955, 0.028], [1965, 0.027], [1972, 0.03], [1975, 0.08], [1978, 0.1], [1981, 0.26], [1985, 0.21], [1987, 0.14], [1990, 0.2], [1995, 0.14], [1999, 0.13], [2001, 0.2], [2004, 0.3], [2007, 0.56], [2009, 0.45], [2012, 0.8], [2015, 0.42], [2018, 0.56], [2021, 0.5], [2023, 0.75], [2030, 0.8], [2040, 0.95]];
+const FUEL: Curve = [[1955, 0.028], [1965, 0.027], [1972, 0.03], [1973.8, 0.032], [1973.86, 0.072], [1975, 0.08], [1979.15, 0.1], [1979.25, 0.19], [1981, 0.26], [1985, 0.21], [1987, 0.14], [1990, 0.2], [1995, 0.14], [1999, 0.13], [2001, 0.2], [2004, 0.3], [2007, 0.56], [2009, 0.45], [2012, 0.8], [2015, 0.42], [2018, 0.56], [2021, 0.5], [2023, 0.75], [2030, 0.8], [2040, 0.95]];
 export const fuelBase = (y: number) => at(FUEL, y);
 
 const RATE: Curve = [[1955, 0.04], [1965, 0.05], [1970, 0.075], [1975, 0.08], [1981, 0.15], [1985, 0.1], [1990, 0.09], [1995, 0.07], [2000, 0.065], [2005, 0.05], [2010, 0.035], [2015, 0.03], [2021, 0.03], [2024, 0.065], [2030, 0.05], [2040, 0.045]];
@@ -40,7 +42,7 @@ const RATE: Curve = [[1955, 0.04], [1965, 0.05], [1970, 0.075], [1975, 0.08], [1
 export const baseRate = (y: number) => at(RATE, y);
 
 /** Yearly pay of one crew member (pilots and cabin crew mixed), with all that comes with it */
-export const crewWage = (y: number) => 9000 * priceLevel(y) * at([[1955, 1], [1980, 1.25], [2000, 1.45], [2040, 1.7]], y);
+export const crewWage = (y: number) => 9000 * fareLevel(y) * at([[1955, 1], [1980, 1.25], [2000, 1.45], [2040, 1.7]], y);
 
 /** Usual cruising speed of the time's good planes, for judging how fast a plane feels */
 export const eraSpeed = (y: number) => at([[1955, 480], [1960, 700], [1966, 860], [2040, 880]], y);

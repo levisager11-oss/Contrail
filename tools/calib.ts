@@ -1,13 +1,13 @@
-// For every plane type: what it earns on its best routes when it is new. `npx tsx tools/calib.ts`
-import { newGame, player, openRoute, defaultLayout } from "../src/sim/game";
-import { forecast, dist, tripHours, crewCost, airportClass } from "../src/sim/market";
+// For every plane type: what it earns on a good route (the 4th best from a hub), and where the
+// money goes. `npx tsx tools/calib.ts [type prefix] [hub]`
+import { newGame, player, openRoute, defaultLayout, leaseRate } from "../src/sim/game";
+import { forecast, dist, tripHours, airportClass, routeMoney, crewCost, TUNE } from "../src/sim/market";
 import { CITIES } from "../src/sim/cities";
 import { PLANES, weeklyHours, listPrice } from "../src/sim/planes";
-import { priceLevel } from "../src/sim/econ";
 
-const detail: number[][] = [];
-function best(year: number, hub: string, type: string, n: number): number[] {
-  detail.length = 0;
+interface Row { profit: number; rev: number; fuel: number; maint: number; fees: number; service: number; crew: number; lf: number; fare: number; city: string; rt: number }
+
+function rows(year: number, hub: string, type: string): Row[] {
   const g = newGame({ seed: 3, mode: "sandbox", diff: 1, name: "X", color: "#000", hub, year, rivals: 0 });
   const me = player(g);
   const t = PLANES.find((p) => p.id === type)!;
@@ -16,8 +16,7 @@ function best(year: number, hub: string, type: string, n: number): number[] {
   p0.born = g.week;
   p0.cond = 1;
   p0.lay = defaultLayout(t, year);
-  const out: number[] = [];
-  const pl = priceLevel(year);
+  const out: Row[] = [];
   for (const c of CITIES) {
     if (c.i === me.hub) continue;
     const d = dist(me.hub, c.i);
@@ -29,50 +28,44 @@ function best(year: number, hub: string, type: string, n: number): number[] {
       me.routes.pop();
       continue;
     }
-    let b = -1e12, bs = 0, bu = 0;
+    let best: Row | null = null;
     for (const rt of [rtMax, Math.ceil(rtMax * 0.6)]) {
-      for (let f = 0.6; f < 2; f += 0.1) {
+      for (let f = 0.6; f < 2; f += 0.05) {
         p0.jobs = [{ r: r.route.id, rt }];
         r.route.fare = [f, f, f];
         const fc = forecast(g, me, r.route);
-        const fixed = crewCost(g, me, p0) - fc.crew + pl * 520 + fc.week.rev * 0.07 + 120 * airportClass(c, year) * pl;
-        if (fc.profit - fixed > b) {
-          b = fc.profit - fixed;
-          bs = fc.week.cost + crewCost(g, me, p0) - fc.crew;
-          bu = fc.week.rev - (pl * 520 + fc.week.rev * 0.07 + 120 * airportClass(c, year) * pl);
-        }
+        const m = routeMoney(g, me, r.route, fc.week.pax, false);
+        // Before head office and the plane's own cost; the whole crew is counted.
+        const crew = crewCost(g, me, p0);
+        const profit = m.rev - m.fuel - m.maint - m.fees - m.service - crew;
+        if (!best || profit > best.profit) best = { profit, rev: m.rev, fuel: m.fuel, maint: m.maint, fees: m.fees, service: m.service, crew, lf: fc.lf, fare: f, city: c.name, rt };
       }
     }
-    out.push(b);
-    detail.push([b, bs, bu]);
+    if (best) out.push(best);
     p0.jobs = [];
     me.routes.pop();
   }
-  out.sort((a, b) => b - a);
-  return out.slice(0, n);
+  out.sort((a, b) => b.profit - a.profit);
+  return out;
 }
-const only = process.argv[2];
-console.log("id     year    price     nyc top/5th  lon        tyo        zrh        gru        sin");
+const only = process.argv[2] && process.argv[2] !== "-" ? process.argv[2] : "";
+const hub = process.argv[3] || "nyc";
+const k = (n: number) => (n / 1e3).toFixed(0).padStart(5) + "k";
+const pc = (a: number, b: number) => ((100 * a) / b).toFixed(0).padStart(3) + "%";
+console.log(`hub ${hub}, costs ${TUNE.costs}`);
+console.log("id     year   price    lease |  4th-best route         rt fare  lf |    rev  fuel maint fees serv crew | before office+plane | after lease, 15% office | payback years");
 for (const t of PLANES) {
   if (only && !t.id.startsWith(only)) continue;
-  const year = Math.max(1955, t.from + 1);
-  const price = listPrice(t, year);
-  const rois: string[] = [];
-  const need: number[] = [];
-  for (const hub of ["nyc", "lon", "tyo", "zrh", "gru", "sin"]) {
-    const b = best(year, hub, t.id, 5);
-    if (!b.length) {
-      rois.push("    -    ");
-      continue;
-    }
-    const top = (b[0] * 52) / price, fifth = (b[Math.min(4, b.length - 1)] * 52) / price;
-    rois.push(`${(top * 100).toFixed(0).padStart(4)}/${(fifth * 100).toFixed(0).padStart(4)}`);
-    if (hub === "nyc" || hub === "lon") {
-      detail.sort((x, y) => y[0] - x[0]);
-      const d = detail[Math.min(2, detail.length - 1)];
-      // factor on the scaled costs that would make the third-best route return 35% a year
-      need.push((d[2] - (0.35 * price) / 52) / d[1]);
-    }
+  for (const year of [Math.max(1955, t.from + 1), Math.min(2039, Math.max(1955, t.from + 9))]) {
+    if (year > t.to) continue;
+    const list = rows(year, hub, t.id);
+    const r = list[Math.min(3, list.length - 1)];
+    if (!r) { console.log(t.id.padEnd(6), year, "no route"); continue; }
+    const g = newGame({ seed: 3, mode: "sandbox", diff: 1, name: "X", color: "#000", hub, year, rivals: 0 });
+    const lease = leaseRate(g, t);
+    const price = listPrice(t, year);
+    const net = r.profit - lease - r.rev * 0.15;
+    const own = r.profit - r.rev * 0.15;
+    console.log(`${t.id.padEnd(6)} ${year} ${k(price)} ${k(lease)} | ${r.city.padEnd(22).slice(0, 22)} ${String(r.rt).padStart(2)} ${r.fare.toFixed(2)} ${pc(r.lf, 1)} | ${k(r.rev)} ${pc(r.fuel, r.rev)} ${pc(r.maint, r.rev)} ${pc(r.fees, r.rev)} ${pc(r.service, r.rev)} ${pc(r.crew, r.rev)} | ${k(r.profit)} ${pc(r.profit, r.rev)} | ${k(net)} ${pc(net, r.rev)} | ${own > 0 ? (price / own / 52).toFixed(1) : "never"}`);
   }
-  console.log(`${t.id.padEnd(6)} ${String(year)} $${(price / 1e6).toFixed(2).padStart(7)}M  ${rois.join("  ")}  need ${need.map((x) => x.toFixed(2)).join(" ")}`);
 }

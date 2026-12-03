@@ -146,7 +146,8 @@ export const themeOf = (era: number) => THEMES[Math.max(1, Math.min(6, era)) - 1
 
 /** News in the voice of the time. */
 export function newsVoice(text: string, era: number): string {
-  if (era === 1) return text.replace(/[.!]+\s*$/g, "").replace(/\.\s+/g, " STOP ").toUpperCase() + " STOP";
+  // A telegram: no full stops, STOP between sentences (but "no. 7" stays a number).
+  if (era === 1) return text.replace(/\b(no|Nr)\.\s/g, "$1 ").replace(/[.!]+\s*$/g, "").replace(/[.!]\s+/g, " STOP ").toUpperCase() + " STOP";
   if (era === 3) return "> " + text.toUpperCase();
   return text;
 }

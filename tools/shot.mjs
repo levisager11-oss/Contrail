@@ -10,6 +10,11 @@ const url = process.env.URL || "http://localhost:4174/";
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +scale, hasTouch: +w < 900, locale: process.env.LANG_UI || "en-US" });
 const page = await ctx.newPage();
+import fs from "node:fs";
+if (process.env.SAVE_IN) {
+  const data = fs.readFileSync(process.env.SAVE_IN, "utf8");
+  await ctx.addInitScript((d) => { if (!localStorage.getItem("contrail.save")) localStorage.setItem("contrail.save", d); }, data);
+}
 const errors = [];
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 page.on("pageerror", (e) => errors.push("PAGEERROR " + e.message));
@@ -22,6 +27,11 @@ try {
 } catch (e) {
   console.log("SCENARIO FAILED", e.message);
   await shot("failed");
+}
+if (process.env.SAVE_OUT) {
+  const d = await page.evaluate(() => { window.__contrail.persist(); return localStorage.getItem("contrail.save"); });
+  fs.writeFileSync(process.env.SAVE_OUT, d);
+  console.log("save size", d.length);
 }
 if (errors.length) console.log("ERRORS:\n" + errors.slice(0, 12).join("\n"));
 else console.log("no console errors");

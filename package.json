@@ -13,6 +13,7 @@
     "land": "node tools/make-land.mjs"
   },
   "dependencies": {
+    "lz-string": "^1.5.0",
     "preact": "^11.2.0"
   },
   "devDependencies": {

@@ -72,6 +72,8 @@ small { font-size: 0.82em; color: var(--ink2); }
 .sheet-ico { color: var(--accent); }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--btn-radius); flex: none; }
 .icon-btn:hover { background: var(--panel2); }
+/* Things in a panel keep their height: the panel scrolls, it does not squeeze them. */
+.sheet-body > * { flex-shrink: 0; }
 .sheet-body { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 9px; min-height: 0; overscroll-behavior: contain; }
 .sheet-foot { flex: none; display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
 .h3 { font-family: var(--font-head); font-size: 13px; font-weight: 400; text-transform: var(--head-case); letter-spacing: var(--head-space); color: var(--ink2); margin-top: 6px; }
@@ -131,6 +133,7 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 .chip-btn.on { background: var(--btn-bg); color: var(--btn-ink); border-color: transparent; }
 
 .stepper { display: flex; align-items: center; gap: 2px; }
+.row-side:has(.stepper) small { white-space: nowrap; }
 .stepper button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--btn-radius); border: var(--btn-border); background: var(--btn2-bg); color: var(--btn2-ink); }
 .stepper span { min-width: 30px; text-align: center; font-size: 17px; }
 
@@ -172,7 +175,7 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 .table td { text-align: right; padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .table th:first-child, .table td:first-child { text-align: left; }
 
-.chart { width: 100%; display: block; background: var(--panel2); border-radius: var(--btn-radius); }
+.chart { width: 100%; display: block; flex: none; background: var(--panel2); border-radius: var(--btn-radius); }
 .c-good { fill: var(--good); } .c-bad { fill: var(--bad); }
 .c-line { stroke: var(--accent); stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .c-area { fill: var(--accent); opacity: 0.16; }

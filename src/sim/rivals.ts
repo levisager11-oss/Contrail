@@ -50,6 +50,7 @@ export function initRivals(g: Game): void {
     const al = makeAirline(g.airlines.length, d.name, d.code, d.color, d.color2, CITY[hubId].i, 500_000 * pl * skill);
     al.ai = { kind: d.kind, skill, price: AIM[d.kind], nextMove: g.week + 2 + i * 2, lossWeeks: 0 };
     al.rep = d.kind === "luxury" ? 62 : d.kind === "budget" ? 42 : 52;
+    al.wage = d.kind === "luxury" ? 1.08 : d.kind === "budget" ? 0.85 : 1;
     g.airlines.push(al);
     // A small fleet to begin with, bigger in later years.
     const n = 2 + Math.round(skill) + Math.min(10, Math.floor((year - 1955) / 6));
@@ -136,7 +137,7 @@ function layoutFor(al: Airline, t: PlaneType, year: number) {
 /** Adds a plane and a route (or more flights). `free`: the fleet an airline starts the game with. */
 function grow(g: Game, al: Airline, r: Rng, free = false): boolean {
   const idea = bestIdea(g, al, r);
-  if (!idea || (!free && idea.score <= 0)) return false;
+  if (!idea || (!free && idea.score <= leaseRate(g, idea.t) * 0.25)) return false;
   const year = yearOf(g.week);
   let plane: Plane | undefined;
   if (free) {
@@ -195,7 +196,8 @@ function move(g: Game, al: Airline, r: Rng): void {
   const year = yearOf(g.week);
   const me = g.airlines[0];
   // The price fighter only shows its teeth once the skies are open.
-  ai.price = ai.kind === "budget" ? (g.open ? 0.76 : 0.92) : AIM[ai.kind];
+  ai.price = ai.kind === "budget" ? (g.open ? 0.78 : 0.95) : AIM[ai.kind];
+  const target = ai.kind === "budget" ? (g.open ? 0.84 : 0.8) : ai.kind === "luxury" ? 0.72 : 0.78;
   // Fares: follow how full the planes are.
   for (const rt of al.routes) {
     const cap = rt.last.cap[0] + rt.last.cap[1] + rt.last.cap[2];
@@ -204,11 +206,12 @@ function move(g: Game, al: Airline, r: Rng): void {
       if (rt.last.cap[c] <= 0) continue;
       const lf = rt.last.pax[c] / rt.last.cap[c];
       let f = rt.fare[c];
-      if (lf > 0.92) f *= 1.05;
-      else if (lf > 0.82) f *= 1.02;
-      else if (lf < 0.55) f *= 0.95;
-      else if (lf < 0.68) f *= 0.98;
-      rt.fare[c] = Math.max(ai.price - 0.22, Math.min(ai.price + 0.45, f));
+      // Full planes: dearer. Empty seats: cheaper. Each kind of airline likes its planes differently full.
+      if (lf > target + 0.07) f *= 1.05;
+      else if (lf > target) f *= 1.02;
+      else if (lf < target - 0.2) f *= 0.94;
+      else if (lf < target - 0.07) f *= 0.975;
+      rt.fare[c] = Math.max(ai.price - 0.3, Math.min(ai.price + 0.75, f));
     }
     const mine = findRoute(me, rt.a, rt.b);
     if (mine && ai.kind === "budget" && g.open) rt.fare[0] = Math.max(0.5, Math.min(rt.fare[0], mine.fare[0] * 0.94));
@@ -232,8 +235,8 @@ function move(g: Game, al: Airline, r: Rng): void {
     const px = rt.last.pax[0] + rt.last.pax[1] + rt.last.pax[2];
     const lf = cap > 0 ? px / cap : 0;
     const max = maxTrips(al, p, rt.dist, rt.id);
-    if (lf > 0.85 && p.jobs[0].rt < max) p.jobs[0].rt++;
-    else if (lf < 0.45 && p.jobs[0].rt > 1 && cap > 0) p.jobs[0].rt--;
+    if (lf > 0.86 && p.jobs[0].rt < max) p.jobs[0].rt++;
+    else if (lf < 0.5 && p.jobs[0].rt > 1 && cap > 0) p.jobs[0].rt--;
   }
   // Money: pay debts back in good times, borrow to grow.
   const pl = priceLevel(year);
@@ -241,9 +244,10 @@ function move(g: Game, al: Airline, r: Rng): void {
   if (al.cash < 0 && al.debt < creditLimit(g, al) * 0.8) borrow(g, al, Math.min(creditLimit(g, al) * 0.8 - al.debt, -al.cash + 100_000 * pl));
   // Grow, when business is good and there are not too many orders open.
   const waiting = al.planes.filter((p) => p.ready > g.week).length;
-  const healthy = al.cash > 120_000 * pl && al.redWeeks === 0;
-  const cap = Math.round(4 + (year - 1955) * 1.3 * ai.skill);
-  if (healthy && waiting < 2 && al.planes.length < cap * 3) {
+  const earning = al.p52.length < 20 || al.p52.slice(-13).reduce((a, b) => a + b, 0) > 0;
+  const healthy = al.cash > 120_000 * pl && al.redWeeks === 0 && earning;
+  const cap = Math.min(110, Math.round(6 + (year - 1955) * 2.2 * ai.skill));
+  if (healthy && waiting < 2 && al.planes.length < cap) {
     const tries = ai.skill > 1.1 ? 2 : 1;
     for (let i = 0; i < tries; i++) if (!grow(g, al, r)) break;
   }
@@ -286,6 +290,7 @@ export function runRivals(g: Game): void {
       const kinds: AiState["kind"][] = ["budget", "regional", "flag", "long", "luxury"];
       const kind = g.open ? r.pick(kinds) : r.pick(kinds.slice(1));
       al.ai = { kind, skill: [0.75, 1, 1.2][g.diff], price: AIM[kind], nextMove: g.week + 3, lossWeeks: 0 };
+      al.wage = kind === "luxury" ? 1.08 : kind === "budget" ? 0.85 : 1;
       g.airlines.push(al);
       for (let k = 0; k < 4; k++) grow(g, al, r, true);
       addNews(g, "rival", `A new airline takes off: ${d.name}, based in ${hub.name}.`, `Eine neue Fluggesellschaft hebt ab: ${d.name}, zu Hause in ${hub.de}.`);

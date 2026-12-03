@@ -1,7 +1,7 @@
 // How many people want to fly between two cities, and how they choose between airlines.
 import { CITIES, cityMass, type City } from "./cities";
 import { distanceKm } from "./geo";
-import { eraSpeed, flyGrowth, interp, priceLevel, refFare, tourGrowth, crewWage } from "./econ";
+import { eraSpeed, fareLevel, flyGrowth, interp, priceLevel, refFare, tourGrowth, crewWage } from "./econ";
 import { PLANE, seatsOf, turnaround, weeklyHours, type PlaneType } from "./planes";
 import { type Airline, type Game, type Plane, type Route, type RouteWeek, emptyWeek, woy, yearOf } from "./types";
 
@@ -29,9 +29,19 @@ export const TUNE = {
   ks: [3.0, 2.0, 1.5],
   classFare: [1, 2.2, 3.8],
   costs: 1,
+  /** Weekly ticket money (1955 dollars) at which the head office takes half of its biggest part */
+  office: 140_000,
+  officeMax: 0.15,
+  /** Service for one economy traveller, as a part of the usual fare */
+  service: 0.14,
+  /** Fuel is not only what the engines burn: tankers, reserves, taxiing */
+  fuel: 2,
 };
-/** Running an airline cost more of every dollar earned in the early years. */
-export const costFactor = (year: number) => TUNE.costs * interp([[1955, 1.45], [1960, 1.8], [1966, 2.05], [1980, 1.9], [1995, 1.8], [2005, 1.6], [2015, 1.45], [2040, 1.35]], year);
+/**
+ * How dear running an airline is, year by year (crews, upkeep, airports and fuel are all multiplied
+ * by it). Planes cost more and more of what a ticket brings, so the rest has to cost less.
+ */
+export const costFactor = (year: number) => TUNE.costs * interp([[1955, 2.6], [1960, 3.0], [1968, 3.7], [1973, 3.8], [1975, 3.4], [1979, 3.3], [1980, 2.7], [1985, 2.8], [1988, 3.2], [2000, 3.4], [2004, 2.6], [2016, 2.5], [2020, 3.1], [2040, 2.8]], year);
 
 /** Airport size 1 … 5: grows with the city (and its tourists). */
 export function airportClass(c: City, year: number): number {
@@ -201,6 +211,28 @@ export const eraSeats = (year: number) => interp([[1955, 50], [1965, 100], [1980
 /** Flights a week the unnamed airlines offer on a route. */
 export const otherFlights = (dem: number[], year: number) => otherSeats(dem, year) / eraSeats(year);
 
+/**
+ * Head office, sales and advertising, as a part of what the tickets bring in. A small airline is
+ * run from one desk; a big one needs a tower full of people.
+ */
+export function headOffice(weekRev: number, year: number): number {
+  const s = weekRev / (TUNE.office * priceLevel(year));
+  return 0.07 + (TUNE.officeMax * s) / (s + 1);
+}
+export function weekRevenue(al: Airline): number {
+  let rev = 0;
+  for (const r of al.routes) rev += r.last.rev;
+  return rev;
+}
+
+/**
+ * How full planes get. Travellers do not spread evenly over the week: when as many want to fly
+ * as there are seats, Friday's planes are full and Tuesday's are not.
+ */
+export function fill(x: number): number {
+  return x <= 0.6 ? x : 0.6 + 0.33 * (1 - Math.exp(-(x - 0.6) / 0.33));
+}
+
 export interface MarketResult {
   dem: number[];
   pax: [number, number, number][];
@@ -239,16 +271,17 @@ export function splitMarket(dem: number[], es: Entrant[], others = 0, year = 200
     for (let i = 0; i < es.length; i++) {
       const p = (dem[c] * es[i].hubBonus * stim * served * attr[i]) / sum;
       pot.push(p);
-      const got = Math.min(es[i].cap[c], p);
+      const cap = es[i].cap[c];
+      const got = cap > 0 ? cap * fill(p / cap) : 0;
       pax[i][c] = got;
-      if (p > got) spill += (p - got) * 0.5;
+      if (p > cap * 0.75) spill += (p - got) * 0.5;
       else if (attr[i] > 0) spareAttr += attr[i];
     }
     // Travellers who found a plane full try the others.
     if (spill > 0 && spareAttr > 0) {
       for (let i = 0; i < es.length; i++) {
-        if (pot[i] > es[i].cap[c] || attr[i] <= 0) continue;
-        pax[i][c] = Math.min(es[i].cap[c], pax[i][c] + (spill * attr[i]) / spareAttr);
+        if (pot[i] > es[i].cap[c] * 0.75 || attr[i] <= 0) continue;
+        pax[i][c] = Math.min(es[i].cap[c] * 0.9, pax[i][c] + (spill * attr[i]) / spareAttr);
       }
     }
     for (let i = 0; i < es.length; i++) {
@@ -271,7 +304,7 @@ export function landingFee(g: Game, al: Airline, t: PlaneType, city: number): nu
   const year = yearOf(g.week);
   const cls = airportClass(CITIES[city], year);
   const base = al.bases.includes(city) ? 0.7 : 1;
-  return (16 + 0.85 * t.seats) * (0.55 + 0.25 * cls) * priceLevel(year) * (1 + (year - 1955) / 70) * base;
+  return (16 + 0.85 * t.seats) * (0.55 + 0.25 * cls) * fareLevel(year) * base;
 }
 
 export interface RouteMoney {
@@ -281,16 +314,19 @@ export interface RouteMoney {
   fees: number;
   service: number;
   hours: number;
+  /** The part of the crews' pay that belongs to this route */
+  crew: number;
 }
 
 /** Money of one route for one week, from the travellers it carried. */
 export function routeMoney(g: Game, al: Airline, r: Route, pax: number[], flown = true): RouteMoney {
   const year = yearOf(g.week);
-  const pl = priceLevel(year);
+  const pl = fareLevel(year);
   const ref = refFare(r.dist, year);
   let rev = 0;
   for (let c = 0; c < 3; c++) rev += pax[c] * ref * TUNE.classFare[c] * r.fare[c];
-  let fuel = 0, maint = 0, fees = 0, hours = 0;
+  let fuel = 0, maint = 0, fees = 0, hours = 0, crew = 0;
+  const wage = crewWage(year) / 52 * al.wage;
   const fp = fuelPriceFor(g, al);
   const mf = al.maint === 0 ? 0.72 : al.maint === 2 ? 1.3 : 1;
   for (const p of al.planes) {
@@ -307,13 +343,14 @@ export function routeMoney(g: Game, al: Airline, r: Route, pax: number[], flown 
       const age = planeAge(g, p);
       maint += h * t.maint * pl * (1 + age * 0.045 + Math.max(0, age - 18) * 0.06) * mf;
       fees += (legs / 2) * (landingFee(g, al, t, r.a) + landingFee(g, al, t, r.b));
+      crew += t.crew * crewSets(t) * wage * 0.65 * Math.min(1, (j.rt * tripHours(t, r.dist)) / weeklyHours(t));
     }
   }
   const commission = year < 1995 ? 0.085 : year < 2005 ? 0.05 : 0.025;
-  const perPax = (2.2 + 0.0035 * r.dist) * pl;
-  const service = (pax[0] + pax[1] * 2.6 + pax[2] * 5.5) * perPax + rev * commission;
+  // Check-in, meals, baggage: a part of the usual fare for every traveller, whatever they paid.
+  const service = (pax[0] + pax[1] * 2.6 + pax[2] * 5.5) * ref * TUNE.service + rev * commission;
   const k = costFactor(year);
-  return { rev: rev + (r.subEnd > g.week && hours > 0 ? r.sub : 0), fuel: fuel * k, maint: maint * k, fees: fees * k, service: service * k, hours };
+  return { rev: rev + (r.subEnd > g.week && hours > 0 ? r.sub : 0), fuel: fuel * TUNE.fuel, maint: maint * k, fees: fees * k, service, hours, crew: crew * k };
 }
 
 /** Crews a plane needs, and what small planes' crews earn less. */
@@ -354,13 +391,11 @@ export function forecast(g: Game, al: Airline, r: Route): Forecast {
   const res = splitMarket(dem, es, otherSeats(baseDemand(r.a, r.b, yearOf(g.week)), yearOf(g.week)), yearOf(g.week));
   const pax = res.pax[me];
   const m = routeMoney(g, al, r, pax, false);
-  let crew = 0;
-  for (const p of al.planes) {
-    const t = PLANE[p.t];
-    for (const j of p.jobs) if (j.r === r.id) crew += ((t.crew * crewSets(t) * crewWage(yearOf(g.week))) / 52) * al.wage * 0.65 * Math.min(1, (j.rt * tripHours(t, r.dist)) / weeklyHours(t)) * costFactor(yearOf(g.week));
-  }
+  const crew = m.crew;
+  // The head office's part: what the airline's ticket money is charged today.
+  const office = m.rev * headOffice(Math.max(weekRevenue(al), m.rev), yearOf(g.week)) * TUNE.costs;
   const e = es[me];
-  const week: RouteWeek = { dem: dem as [number, number, number], pax, cap: e.cap, legs: e.legs, rev: m.rev, cost: m.fuel + m.maint + m.fees + m.service + crew, share: res.share[me], rivals: es.length - 1 };
+  const week: RouteWeek = { dem: dem as [number, number, number], pax, cap: e.cap, legs: e.legs, rev: m.rev, cost: m.fuel + m.maint + m.fees + m.service + crew + office, share: res.share[me], rivals: es.length - 1 };
   const cap = e.cap[0] + e.cap[1] + e.cap[2];
   return { week, profit: week.rev - week.cost, lf: cap > 0 ? (pax[0] + pax[1] + pax[2]) / cap : 0, crew };
 }
@@ -378,6 +413,8 @@ export function runMarkets(g: Game): void {
     }
   }
   const cancel = g.mods.some((m) => m.k === "cancel");
+  const office = new Map<Airline, number>();
+  for (const al of g.airlines) if (al.alive) office.set(al, headOffice(weekRevenue(al), yearOf(g.week)) * TUNE.costs);
   for (const es of markets.values()) {
     const r0 = es[0].route;
     const dem = demandNow(g, r0.a, r0.b);
@@ -396,10 +433,11 @@ export function runMarkets(g: Game): void {
       w.cap = e.cap;
       w.legs = e.legs;
       w.rev = m.rev;
-      w.cost = cost;
+      // Shown with the route's part of crews and head office, so a route's profit is what it really brings.
+      w.cost = cost + m.crew + m.rev * (office.get(e.al) ?? 0.07);
       w.share = res.share[i];
       w.rivals = es.length - 1;
-      e.route.acc += m.rev - cost;
+      e.route.acc += m.rev - w.cost;
       const c = e.al.cur;
       c.rev += m.rev;
       c.costs.fuel += m.fuel;

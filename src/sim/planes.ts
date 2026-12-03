@@ -37,7 +37,7 @@ const P = (
 ): PlaneType => ({ id, maker, name, kind, seats, range, speed, burn, crew, price, maint, from, to, size, comfort, shape, en, de });
 
 export const PLANES: PlaneType[] = [
-  P("b21", "Brightwell", "B-21 Pioneer", "piston", 28, 1900, 290, 1.2, 3, 0.16, 55, 1940, 1960, 1, 0.45, { eng: 2, pos: "prop", sweep: 0, len: 0.62 },
+  P("b21", "Brightwell", "B-21 Pioneer", "piston", 28, 1900, 290, 1.0, 2, 0.16, 24, 1940, 1960, 1, 0.45, { eng: 2, pos: "prop", sweep: 0, len: 0.62 },
     "The old workhorse. Slow, loud, cheap, and it lands anywhere.", "Das alte Arbeitstier. Langsam, laut, billig, und es landet überall."),
   P("h6", "Halden", "Cloudliner 6", "piston", 82, 5200, 500, 3.3, 7, 1.3, 170, 1947, 1960, 2, 0.6, { eng: 4, pos: "prop", sweep: 0, len: 0.85 },
     "Four big piston engines carry it across a continent.", "Vier grosse Kolbenmotoren tragen ihn über einen Kontinent."),
@@ -47,7 +47,7 @@ export const PLANES: PlaneType[] = [
     "Smooth turbine propellers and big oval windows. Passengers love it.", "Ruhige Turbinenpropeller und grosse ovale Fenster. Die Fluggäste lieben ihn."),
   P("s27", "Skarv", "S-27 Fjord", "turboprop", 44, 1900, 460, 1.4, 4, 0.75, 80, 1958, 1986, 1, 0.55, { eng: 2, pos: "prop", sweep: 0, len: 0.66 },
     "A tough high-wing turboprop for short hops and short runways.", "Ein zäher Hochdecker für kurze Strecken und kurze Pisten."),
-  P("so18", "Sorenko", "So-18", "turboprop", 100, 5200, 620, 3.7, 8, 1.3, 150, 1959, 1976, 2, 0.5, { eng: 4, pos: "prop", sweep: 0, len: 0.9 },
+  P("so18", "Sorenko", "So-18", "turboprop", 100, 5200, 620, 3.7, 8, 1.9, 185, 1959, 1976, 2, 0.5, { eng: 4, pos: "prop", sweep: 0, len: 0.9 },
     "Lots of seats for little money. Thirsty and plain inside.", "Viele Sitze für wenig Geld. Durstig und innen schlicht."),
   P("am4", "Albion", "Meteor 4", "jet", 81, 5000, 800, 6.5, 7, 3.4, 190, 1958, 1964, 2, 0.75, { eng: 4, pos: "wing", sweep: 0.35, len: 0.85 },
     "The first jetliner. Twice as fast as anything with propellers.", "Das erste Düsenverkehrsflugzeug. Doppelt so schnell wie alles mit Propellern."),

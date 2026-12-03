@@ -5,6 +5,7 @@ import type { Game, Mode } from "../sim/types";
 import { yearOf } from "../sim/types";
 import { tick, player, scoreOf, newGame, type NewGame } from "../sim/game";
 import { dailyGame, utcDay } from "../sim/daily";
+import { botStep } from "../sim/bot";
 import { loadSave, writeSave, type SaveFile } from "./save";
 import { detectLang, setLang, T, type Lang } from "./i18n";
 import { applyTheme } from "./themes";
@@ -392,6 +393,18 @@ export function initStore(): void {
   // For tests and for looking at later eras: the game's own functions, reachable from the console.
   (window as any).__contrail = {
     S, emit, startGame, startDaily, toMenu, persist,
+    bot(weeks: number, style: "careful" | "greedy" | "idle" = "careful") {
+      const g = S.g;
+      if (!g) return;
+      for (let i = 0; i < weeks && !g.over; i++) {
+        botStep(g, style);
+        tick(g);
+        g.fx = [];
+      }
+      S.ui.eraShown = g.era;
+      refreshLook();
+      emit();
+    },
     run(weeks: number) {
       const g = S.g;
       if (!g) return;

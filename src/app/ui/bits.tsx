@@ -173,7 +173,7 @@ export function Chart({ data, kind = "bars", height = 110, labels, fmt }: { data
     els.push(<polyline class="c-line" points={pts} fill="none" />);
   }
   return (
-    <svg class="chart" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img">
+    <svg class="chart" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" style={{ height: h + "px" }}>
       <line class="c-axis" x1="0" x2={w} y1={y(0)} y2={y(0)} />
       {els}
       {fmt ? <text class="c-text" x="4" y="9">{fmt(max)}</text> : null}

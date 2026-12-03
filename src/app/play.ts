@@ -20,6 +20,8 @@ export function whyText(why: string): string {
     case "exists": return T("You already have that.", "Das hast du schon.");
     case "limit": return T("That is beyond the limit.", "Das übersteigt die Grenze.");
     case "small": return T("The airline is still too small for that.", "Dafür ist die Airline noch zu klein.");
+    case "lessor": return T("The lessors want to see more planes of your own first: they hand you as many as you own, plus one.", "Die Leasingfirmen wollen erst mehr eigene Flugzeuge sehen: Sie geben dir so viele, wie du besitzt, plus eines.");
+    case "slots": return T("The maker is busy with your earlier order: a small airline has to wait for one delivery before the next. Six planes in service earn you a second place in the queue.", "Der Hersteller ist mit deiner letzten Bestellung beschäftigt: Eine kleine Airline wartet eine Lieferung ab, bevor sie die nächste bestellt. Sechs Flugzeuge im Dienst bringen dir einen zweiten Platz in der Warteschlange.");
     case "notsold": return T("This type is not sold any more.", "Dieser Typ wird nicht mehr verkauft.");
     case "layout": return T("Too many premium seats: leave some economy.", "Zu viele Premium-Sitze: Lass etwas Economy übrig.");
     default: return T("That does not work right now.", "Das geht gerade nicht.");

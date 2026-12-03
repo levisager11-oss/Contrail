@@ -8,8 +8,9 @@ import { forecast, maxTrips, tripHours, planeAge, otherSeats, baseDemand, hoursU
 import {
   player, routeOf, planeOf, findRoute, planeValue, valueParts, scoreOf, creditLimit, loanRate, baseCost, onSale, canFly, leaseRate, deliveryWeeks, newPrice,
   orderPlane, buyUsed, sellPlane, refitCost, setLayout, overhaulCost, overhaul, closeRoute, setJob, setFare, openBase, borrow, repay, fuelOffer, signFuel,
-  sharePrice, canGoPublic, sellShares, buyShares, defaultLayout, seatsTotal,
+  sharePrice, canGoPublic, sellShares, buyShares, defaultLayout, seatsTotal, canLease, orderSlots,
 } from "../../sim/game";
+import { bestRouteFor } from "../../sim/bot";
 import { buyoutPrice, canBuyOut, buyOut } from "../../sim/rivals";
 import { GOALS, ACHIEVEMENTS } from "../../sim/goals";
 import type { Airline, Game, Plane, Route } from "../../sim/types";
@@ -358,6 +359,16 @@ function PlaneSheet({ id }: { id: number }) {
 }
 
 // ---------- Shop ----------
+let ideaKey = "", ideaVal: ReturnType<typeof bestRouteFor> = null;
+/** The best new route for a plane type (worked out once a month, not at every repaint). */
+function plannersIdea(g: Game, me: Airline, t: PlaneType) {
+  const key = `${g.seed}|${t.id}|${Math.floor(g.week / 4)}|${me.routes.length}|${me.bases.length}`;
+  if (key !== ideaKey) {
+    ideaKey = key;
+    ideaVal = bestRouteFor(g, me, t);
+  }
+  return ideaVal;
+}
 function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
   const g = g0(), me = player(g), year = yearOf(g.week);
   const [lay, setLay] = useState<Layout | null>(null);
@@ -368,6 +379,8 @@ function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
     const price = newPrice(g, t), isNew = year - t.from < 1;
     const s = seatsOf(t, l);
     const done = (what: string) => { sfx("plane_buy"); setLay(null); toast(what, "good"); closeSheet(); };
+    const idea = plannersIdea(g, me, t);
+    const onOrder = me.planes.filter((p) => p.own && p.ready > g.week).length;
     return (
       <Frame title={t.name} sub={`${t.maker} · ${KIND(t.kind)} · ${T("since", "seit")} ${t.from}`}
         foot={<>
@@ -383,6 +396,9 @@ function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
           <Stat label={T("Needs at least", "Braucht mindestens")} value={AIRPORT(Math.max(1, t.size - 1))} />
           <Stat label={T("Delivery", "Lieferung")} value={T(`${deliveryWeeks(g, t)} weeks`, `${deliveryWeeks(g, t)} Wochen`)} />
         </div>
+        {idea ? <Note tone={idea.profit - leaseRate(g, t) > 0 ? "good" : "warn"}>{T(`Your planners' best idea for it: ${routeName(idea)}. About ${moneySigned(idea.profit)} a week before the plane's own cost, ${moneySigned(idea.profit - leaseRate(g, t))} after a lease.`, `Die beste Idee deiner Planer dafür: ${routeName(idea)}. Etwa ${moneySigned(idea.profit)} pro Woche vor den Kosten des Flugzeugs, ${moneySigned(idea.profit - leaseRate(g, t))} nach dem Leasing.`)}</Note> : <Note tone="warn">{T("Your planners find no new route from your bases that this plane could fly.", "Deine Planer finden von deinen Basen aus keine neue Strecke, die dieses Flugzeug fliegen könnte.")}</Note>}
+        {!canLease(me) ? <Note>{T("Leasing: the lessors hand you as many planes as you own, plus one. Buy a plane to lease another.", "Leasing: Die Leasingfirmen geben dir so viele Flugzeuge, wie du besitzt, plus eines. Kaufe eines, um ein weiteres zu leasen.")}</Note> : null}
+        {onOrder >= orderSlots(g, me) ? <Note>{T(`Buying: ${onOrder} of ${orderSlots(g, me)} places in the maker's queue are taken. Wait for a delivery (every six planes in service bring one more place).`, `Kaufen: ${onOrder} von ${orderSlots(g, me)} Plätzen in der Warteschlange des Herstellers sind belegt. Warte auf eine Lieferung (je sechs Flugzeuge im Dienst bringen einen Platz mehr).`)}</Note> : null}
         {isNew ? <Note tone="good">{T("Brand new: the first buyers get 12% off, but wait longer.", "Brandneu: Die ersten Käufer bekommen 12% Rabatt, warten aber länger.")}</Note> : null}
         {t.to - year <= 1 ? <Note tone="warn">{T("The maker is about to stop building this type.", "Der Hersteller stellt diesen Typ bald ein.")}</Note> : null}
         <H>{T("Cabin", "Kabine")}</H>
