@@ -276,7 +276,7 @@ const CARDS: Record<string, CardDef> = {
     opts: () => [
       { en: "Pay the 8%", de: "Die 8% zahlen", note: ["Crew costs rise for good; no strike", "Personalkosten steigen dauerhaft; kein Streik"], run: (_g, me) => { me.wage = Math.min(1.6, me.wage + 0.08); rep(me, 2); return ["The pilots are happy, and the guests notice the good mood on board.", "Die Piloten sind zufrieden, und die Gäste spüren die gute Stimmung an Bord."]; } },
       { en: "Offer 4% and talk", de: "4% anbieten und verhandeln", note: ["Crew costs rise a little; one chance in four of a strike", "Personalkosten steigen leicht; Streik mit einer Chance von eins zu vier"], run: (g, me, _d, r) => { me.wage = Math.min(1.6, me.wage + 0.04); g.plan.push([g.week + 2, r.chance(0.25) ? "strike" : "peace", {}]); return ["Talks go on. In two weeks you will know whether they accept.", "Die Gespräche laufen. In zwei Wochen weisst du, ob sie annehmen."]; } },
-      { en: "Not a cent", de: "Keinen Cent", note: ["Two chances in three of a strike", "Streik mit einer Chance von zwei zu drei"], run: (g, _me, _d, r) => { g.plan.push([g.week + 2, r.chance(0.66) ? "strike" : "peace", {}]); return ["You stay hard. The union will answer within two weeks.", "Du bleibst hart. Die Gewerkschaft antwortet innert zwei Wochen."]; } },
+      { en: "Not a cent", de: "Keinen Cent", note: ["Two chances in three of a strike", "Streik mit einer Chance von zwei zu drei"], run: (g, _me, _d, r) => { g.plan.push([g.week + 2, r.chance(0.66) ? "strike" : "peace", {}]); return ["You stay hard. The union will answer within two weeks.", "Du bleibst hart. Die Gewerkschaft antwortet innerhalb von zwei Wochen."]; } },
     ],
   },
   storm: {
@@ -409,7 +409,7 @@ const CARDS: Record<string, CardDef> = {
   },
   meal: {
     icon: "bad",
-    title: ["The chicken was off", "Das Poulet war verdorben"],
+    title: ["The chicken was off", "Das Hähnchen war verdorben"],
     text: () => ["Forty guests fell ill after a meal on one of your flights. A newspaper has the story.", "Vierzig Gäste wurden nach dem Essen auf einem deiner Flüge krank. Eine Zeitung hat die Geschichte."],
     make: (g, me) => (me.totPax + me.cur.pax > 20000 ? { c: sum(g, me, 0.25) } : null),
     opts: (_g, d) => [

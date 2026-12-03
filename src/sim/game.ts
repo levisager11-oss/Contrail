@@ -529,7 +529,7 @@ function solvency(g: Game, al: Airline): void {
   if (al.id === 0) {
     if (al.redWeeks === 1 && !g.flags.redWarned) {
       g.flags.redWarned = g.week;
-      addNews(g, "bad", "The bank warns you: the account is overdrawn beyond your credit. Cut losses, sell a plane or raise money within three months.", "Die Bank warnt dich: Das Konto ist über deinen Kredit hinaus überzogen. Senke die Verluste, verkaufe ein Flugzeug oder beschaffe Geld innert drei Monaten.");
+      addNews(g, "bad", "The bank warns you: the account is overdrawn beyond your credit. Cut losses, sell a plane or raise money within three months.", "Die Bank warnt dich: Das Konto ist über deinen Kredit hinaus überzogen. Senke die Verluste, verkaufe ein Flugzeug oder beschaffe Geld innerhalb von drei Monaten.");
       g.fx.push({ t: "warn" });
     }
     if (al.redWeeks === 0) delete g.flags.redWarned;
