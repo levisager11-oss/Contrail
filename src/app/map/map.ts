@@ -23,8 +23,28 @@ function paths(): void {
   if (landPath) return;
   landPath = new Path2D();
   for (const r of LAND.rings) {
+    // Land south of the map's edge (Antarctica) is not drawn. Land that crosses the date line
+    // (Chukotka, Wrangel Island) is drawn in one piece that reaches past the map's edge; the
+    // neighbouring copy of the world shows its other part.
+    let north = -9000, south = 9000;
+    for (let i = 1; i < r.length; i += 2) { north = Math.max(north, r[i]); south = Math.min(south, r[i]); }
+    if (north < -5700 || south > 7950) continue;
+    const xs: number[] = [];
+    let shift = 0, lo = 9, hi = -9;
     for (let i = 0; i < r.length; i += 2) {
-      const x = xOf(r[i] / 100), y = yOf(Math.max(-57, Math.min(80, r[i + 1] / 100)));
+      if (i > 0) {
+        const d = r[i] - r[i - 2];
+        if (d > 18000) shift -= 360;
+        else if (d < -18000) shift += 360;
+      }
+      const x = xOf(r[i] / 100 + shift);
+      xs.push(x);
+      lo = Math.min(lo, x);
+      hi = Math.max(hi, x);
+    }
+    const home = Math.floor((lo + hi) / 2);
+    for (let i = 0; i < r.length; i += 2) {
+      const x = xs[i / 2] - home, y = yOf(Math.max(-57, Math.min(80, r[i + 1] / 100)));
       if (i === 0) landPath.moveTo(x, y);
       else landPath.lineTo(x, y);
     }
@@ -482,7 +502,7 @@ export class WorldMap {
     // Which copies of the world are in view.
     const out: number[] = [];
     const half = this.w / 2 / this.k;
-    for (let n = Math.floor(this.x - half); n <= Math.floor(this.x + half); n++) out.push(n);
+    for (let n = Math.floor(this.x - half - 0.06); n <= Math.floor(this.x + half + 0.06); n++) out.push(n);
     return out;
   }
 
