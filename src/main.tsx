@@ -18,5 +18,10 @@ import "./app/styles.css";
 import { App } from "./app/ui/App";
 import { initStore } from "./app/store";
 
-initStore();
-render(<App />, document.getElementById("app")!);
+// ?record=1: the game is filmed for a promo video (record/record.ts). Everyone else gets the game.
+const params = new URLSearchParams(location.search);
+if (params.get("record") === "1") void import("./record/record").then((r) => r.record(params));
+else {
+  initStore();
+  render(<App />, document.getElementById("app")!);
+}
