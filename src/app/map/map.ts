@@ -276,6 +276,11 @@ export class WorldMap {
     }
     this.anim = { x0: this.x, y0: this.y, k0: this.k, x1, y1, k1, t0: performance.now(), dur: 520 };
   }
+  /** The part of the map no panel covers, less a margin for labels (smaller on a small screen). */
+  private free(mx: number, my: number): [number, number] {
+    const fw = this.w - this.inset.left - this.inset.right, fh = this.h - this.inset.top - this.inset.bottom;
+    return [Math.max(60, fw - Math.min(mx, fw * 0.3)), Math.max(50, fh - Math.min(my, fh * 0.4))];
+  }
   /** Show two cities at once. */
   fit(a: number, b: number): void {
     const p = arc(a, b);
@@ -283,7 +288,7 @@ export class WorldMap {
     for (let i = 0; i < p.length; i += 2) {
       x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
     }
-    const fw = Math.max(60, this.w - this.inset.left - this.inset.right - 70), fh = Math.max(60, this.h - this.inset.top - this.inset.bottom - 90);
+    const [fw, fh] = this.free(70, 90);
     const k1 = Math.max(this.minK(), Math.min(this.maxK(), Math.min(fw / Math.max(0.01, x1 - x0), fh / Math.max(0.01, y1 - y0))));
     const cx = (x0 + x1) / 2 + (this.inset.right - this.inset.left) / 2 / k1, cy = (y0 + y1) / 2 + (this.inset.bottom - this.inset.top) / 2 / k1;
     let d = cx - this.x;
@@ -300,7 +305,7 @@ export class WorldMap {
       d -= Math.round(d);
       x0 = Math.min(x0, d); x1 = Math.max(x1, d); y0 = Math.min(y0, cityXY[i][1]); y1 = Math.max(y1, cityXY[i][1]);
     }
-    const fw = Math.max(60, this.w - this.inset.left - this.inset.right - 80), fh = Math.max(60, this.h - this.inset.top - this.inset.bottom - 120);
+    const [fw, fh] = this.free(80, 120);
     const k1 = Math.max(this.minK(), Math.min(this.maxK() * 0.6, Math.min(fw / Math.max(0.02, x1 - x0), fh / Math.max(0.02, y1 - y0))));
     const cx = x0c + (x0 + x1) / 2 + (this.inset.right - this.inset.left) / 2 / k1, cy = (y0 + y1) / 2 + (this.inset.bottom - this.inset.top) / 2 / k1;
     let d = cx - this.x;

@@ -219,6 +219,13 @@ export function App() {
     }
     const nav = document.querySelector(".nav") as HTMLElement | null;
     if (nav) { const r = nav.getBoundingClientRect(); if (r.height > r.width) inset.left = Math.max(inset.left, r.right); }
+    // Hints lie over the map as well: what they point at has to stay visible beside them.
+    for (const strip of document.querySelectorAll(".tut, .pickbar")) {
+      const r = strip.getBoundingClientRect();
+      if (!r.height) continue;
+      if (r.top < h / 2) inset.top = Math.max(inset.top, r.bottom);
+      else inset.bottom = Math.max(inset.bottom, h - r.top);
+    }
     map.inset = inset;
     map.dirty = true;
     const f = S.ui.focus;
