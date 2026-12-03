@@ -2,7 +2,7 @@
 import { CITIES } from "../sim/cities";
 import { routeGuess as guessRoute, leaseRate as leaseOf } from "../sim/game";
 import { PLANE, weeklyHours, seatsOf, type PlaneType } from "../sim/planes";
-import { baseDemand, dist, forecast, maxTrips, tripHours, hoursUsed, airportClass, fits, demandNow, type Forecast } from "../sim/market";
+import { baseDemand, demandBase, dist, forecast, maxTrips, tripHours, hoursUsed, airportClass, fits, demandNow, type Forecast } from "../sim/market";
 import { canFly, findRoute, openRoute, player, setJob, starterType, slotCost, defaultLayout, type Res } from "../sim/game";
 import type { Airline, Game, Plane, Route } from "../sim/types";
 import { emptyWeek, yearOf } from "../sim/types";
@@ -191,7 +191,7 @@ export function routeIdeas(g: Game, from: number): Idea[] {
   const year = yearOf(g.week);
   const ok = reachable(g, from);
   const cands = [...ok].map((i) => {
-    const d = baseDemand(Math.min(from, i), Math.max(from, i), year);
+    const d = demandBase(g, Math.min(from, i), Math.max(from, i), year);
     return { i, dem: d[0] + d[1] + d[2], s: (d[0] + 2 * d[1] + 3 * d[2]) * Math.sqrt(dist(from, i)) };
   });
   cands.sort((a, b) => b.s - a.s);

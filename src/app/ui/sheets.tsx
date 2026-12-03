@@ -4,7 +4,7 @@ import { useState } from "preact/hooks";
 import { CITIES, REGION_NAMES, cityPop } from "../../sim/cities";
 import { PLANE, listPrice, seatsOf, weeklyHours, type PlaneType, type Layout } from "../../sim/planes";
 import { refFare, ERA_YEARS, priceLevel } from "../../sim/econ";
-import { forecast, maxTrips, tripHours, planeAge, otherSeats, baseDemand, hoursUsed } from "../../sim/market";
+import { forecast, maxTrips, tripHours, planeAge, othersOn, demandBase, hoursUsed } from "../../sim/market";
 import {
   player, routeOf, planeOf, findRoute, planeValue, valueParts, scoreOf, creditLimit, loanRate, baseCost, onSale, canFly, leaseRate, deliveryWeeks, newPrice,
   orderPlane, buyUsed, sellPlane, refitCost, setLayout, overhaulCost, overhaul, closeRoute, setJob, setFare, openBase, borrow, repay, fuelOffer, signFuel,
@@ -97,11 +97,11 @@ function DraftSheet({ a, b }: { a: number; b: number }) {
   const g = g0(), me = player(g), year = yearOf(g.week);
   const r = draftRoute(a, b);
   const exists = findRoute(me, a, b);
-  const dem = baseDemand(r.a, r.b, year);
+  const dem = demandBase(g, r.a, r.b, year);
   const cost = slotCost(g, me, a) + slotCost(g, me, b);
   const best = bestPlaneFor(g, r, true) ?? bestPlaneFor(g, r, false);
   const rivals = g.airlines.filter((x) => x.alive && x.id !== 0 && x.routes.some((o) => o.a === r.a && o.b === r.b));
-  const others = otherSeats(dem, year) > 0;
+  const others = othersOn(g, r.a, r.b, year) > 0;
   const types = onSale(year).filter((t) => canFly(g, t, a, b) === "ok");
   if (exists) return <Frame title={routeName(r)}><Note>{T("You already fly this route.", "Diese Strecke fliegst du schon.")}</Note><Btn onClick={() => openSheet({ k: "route", id: exists.id })}>{T("Show it", "Anzeigen")}</Btn></Frame>;
   return (

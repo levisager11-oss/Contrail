@@ -226,6 +226,8 @@ export interface Game {
   end: number;
   mode: Mode;
   diff: Difficulty;
+  /** Rules the game was started with: 2 for hard careers from version 1.4 on (the tighter market), none before */
+  rules?: number;
   opt: Options;
   /** Daily challenge: the date it belongs to */
   day: string;

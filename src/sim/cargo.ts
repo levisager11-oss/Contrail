@@ -2,7 +2,7 @@
 import { CITIES } from "./cities";
 import { tourGrowth, refFare, priceLevel } from "./econ";
 import { PLANE, PLANES, listPrice, type PlaneType } from "./planes";
-import { baseDemand, fill, modFactor } from "./market";
+import { demandBase, fill, modFactor } from "./market";
 import { addNews, canPay, leaseRate, newPrice, pay, planeOf, routeOf, withRng } from "./game";
 import { type Airline, type Game, type Plane, type Route, monthOf, woy, yearOf } from "./types";
 
@@ -20,7 +20,8 @@ export const CONVERT_WEEKS = 8;
 
 /** Freight a week between two cities, both ways, in tonnes: it follows the economy, hardly the seasons. */
 export function freightDemand(g: Game, a: number, b: number): number {
-  const d = baseDemand(a, b, yearOf(g.week));
+  // On the new hard market freight grows as slowly as travel.
+  const d = demandBase(g, a, b);
   const A = CITIES[a], B = CITIES[b];
   // Business cities ship more; holiday places less.
   const trade = 0.55 + (A.biz + B.biz) / 22 - (A.tour + B.tour) / 60;

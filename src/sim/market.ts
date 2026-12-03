@@ -112,10 +112,34 @@ export function modFactor(g: Game, kind: string, a: number, b: number): number {
   return f;
 }
 
+/**
+ * The market of hard careers started with version 1.4 or later (`rules` 2 in the save): from 1970 on,
+ * people take to flying more slowly than on the other levels, while the airlines the game does not name
+ * (and the rivals, who plan with the usual numbers) keep flying as many seats as ever. So routes stay
+ * crowded for the whole career and seats compete for travellers. Hard careers started before keep the
+ * market they had; easy, normal and the daily challenge never change.
+ */
+export const HARD_RULES = 2;
+export const tightMarket = (g: Game) => g.diff === 2 && g.mode !== "daily" && (g.rules ?? 0) >= HARD_RULES;
+/** From which year travel grows more slowly, and how much: the growth since then is raised to the power 1 - `growth`. */
+export const TIGHT = { from: 1970, growth: 0.13 };
+/** The part of the usual travellers (and freight) a market has: below 1 only on the new hard market (about 0.82 in 2040). */
+export function demandScale(g: Game, year = yearOf(g.week)): number {
+  return tightMarket(g) ? Math.pow(flyGrowth(TIGHT.from) / flyGrowth(Math.max(year, TIGHT.from)), TIGHT.growth) : 1;
+}
+/** Travellers a week at the usual fare, as `baseDemand`, on this game's market. */
+export function demandBase(g: Game, a: number, b: number, year = yearOf(g.week)): number[] {
+  const base = baseDemand(a, b, year);
+  const s = demandScale(g, year);
+  return s === 1 ? base : base.map((x) => x * s);
+}
+/** Seats a week of the unnamed airlines on a route: as many as on the usual market, also on the tighter one. */
+export const othersOn = (g: Game, a: number, b: number, year = yearOf(g.week)) => otherSeats(baseDemand(a, b, year), year);
+
 /** Demand this week, with seasons and the world's events. */
 export function demandNow(g: Game, a: number, b: number): number[] {
   const year = yearOf(g.week);
-  const base = baseDemand(a, b, year);
+  const base = demandBase(g, a, b, year);
   const A = CITIES[a], B = CITIES[b];
   // Summer where most of the route lies; holiday routes swing more.
   const lat = (A.lat + B.lat) / 2;
@@ -393,7 +417,7 @@ export function forecast(g: Game, al: Airline, r: Route): Forecast {
     if (or) es.push(entrantOf(g, o, or, false));
   }
   const dem = demandNow(g, r.a, r.b);
-  const res = splitMarket(dem, es, otherSeats(baseDemand(r.a, r.b, yearOf(g.week)), yearOf(g.week)), yearOf(g.week));
+  const res = splitMarket(dem, es, othersOn(g, r.a, r.b), yearOf(g.week));
   const pax = res.pax[me];
   const m = routeMoney(g, al, r, pax, false);
   const crew = m.crew;
@@ -427,7 +451,7 @@ export function runMarkets(g: Game): void {
       const f = modFactor(g, "cancel", r0.a, r0.b);
       if (f < 1) for (const e of es) { e.cap = [e.cap[0] * f, e.cap[1] * f, e.cap[2] * f]; e.legs *= f; }
     }
-    const res = splitMarket(dem, es, otherSeats(baseDemand(r0.a, r0.b, yearOf(g.week)), yearOf(g.week)), yearOf(g.week));
+    const res = splitMarket(dem, es, othersOn(g, r0.a, r0.b), yearOf(g.week));
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       const m = routeMoney(g, e.al, e.route, res.pax[i]);

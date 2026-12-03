@@ -3,7 +3,7 @@ import { CITIES, CITY } from "./cities";
 import { baseRate, END_YEAR, eraOf, fuelBase, priceLevel } from "./econ";
 import { Rng } from "./rng";
 import { PLANE, PLANES, listPrice, seatsOf, weeklyHours, type Layout, type PlaneType } from "./planes";
-import { airportClass, crewCost, dist, fits, forecast, headOffice, maxTrips, planeAge, runMarkets, tripHours, TUNE, weekRevenue } from "./market";
+import { HARD_RULES, airportClass, crewCost, dist, fits, forecast, headOffice, maxTrips, planeAge, runMarkets, tripHours, TUNE, weekRevenue } from "./market";
 import {
   type Airline, type Card, type Difficulty, type Game, type Mode, type News, type Options, type Period, type Plane, type Route,
   emptyCosts, emptyWeek, monthOf, sumCosts, weekOfYear, woy, yearOf,
@@ -89,6 +89,8 @@ export function newGame(o: NewGame): Game {
     day: o.day ?? "", airlines: [], mods: [], fuel: fuelBase(year), fuelDrift: 0, carbon: 0, open: year >= 1979,
     news: [], cards: [], used: [], usedId: 1, flags: {}, plan: [], era: eraOf(year), over: null, fx: [], tutorial: 0, best: 0, lastActive: 0,
   };
+  // New hard careers play on the tighter market; games started before keep theirs (see `tightMarket`).
+  if (o.diff === 2 && o.mode !== "daily") g.rules = HARD_RULES;
   const me = makeAirline(0, o.name || "Contrail", (o.code || o.name || "CT").replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "CT", o.color, o.color2 ?? "#ffffff", hub, cash);
   const st = starterType(year);
   const first = makePlane(me, st, start - 52 * Math.min(4, Math.max(2, year - st.from)), start, true, defaultLayout(st, year));
