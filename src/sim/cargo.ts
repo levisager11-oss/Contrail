@@ -166,7 +166,7 @@ export function refreshCharters(g: Game): void {
       const pay = leaseRate(g, t) * r.range(1.5, 2.2) * (0.8 + Math.min(0.6, d / 8000));
       g.ch!.push({ id: (g.chId = (g.chId ?? 0) + 1), a, b, from, to: from + weeks, pay: Math.round(pay), seats: Math.floor(t.seats * 0.9 / 10) * 10, range: Math.ceil(d / 100) * 100, until: Math.min(from - 1, g.week + r.int(8, 16)) });
       const c = g.ch![g.ch!.length - 1];
-      addNews(g, "money", `Charter offer: fly holiday guests from ${A.name} to ${B.name} for ${weeks} weeks from ${monthName(from, false)}, $${c.pay.toLocaleString("en-US")} a week. Needs ${c.seats} seats and ${c.range.toLocaleString("en-US")} km range.`, `Charterangebot: Feriengäste von ${A.de} nach ${B.de} fliegen, ${weeks} Wochen ab ${monthName(from, true)}, ${c.pay.toLocaleString("de-CH")} $ pro Woche. Braucht ${c.seats} Sitze und ${c.range.toLocaleString("de-CH")} km Reichweite.`);
+      addNews(g, "money", `Charter offer: fly holiday guests from ${A.name} to ${B.name} for ${weeks} weeks from ${monthName(from, false)}, $${c.pay.toLocaleString("en-US")} a week. Needs ${c.seats} seats and ${c.range.toLocaleString("en-US")} km range.`, `Charterangebot: Feriengäste von ${A.de} nach ${B.de} fliegen, ${weeks} Wochen ab ${monthName(from, true)}, ${c.pay.toLocaleString("de-DE")} $ pro Woche. Braucht ${c.seats} Sitze und ${c.range.toLocaleString("de-DE")} km Reichweite.`);
     }
   });
 }
@@ -201,7 +201,7 @@ export function breakCharter(g: Game, id: number): { ok: boolean; why?: string }
   if (!c || !c.plane) return { ok: false, why: "gone" };
   pay(g, me, charterFee(c), "other");
   g.ch = g.ch!.filter((x) => x !== c);
-  addNews(g, "bad", `You broke off the charter to ${CITIES[c.b].name}: the fee was $${charterFee(c).toLocaleString("en-US")}.`, `Du hast den Charter nach ${CITIES[c.b].de} abgebrochen: Die Gebühr betrug ${charterFee(c).toLocaleString("de-CH")} $.`);
+  addNews(g, "bad", `You broke off the charter to ${CITIES[c.b].name}: the fee was $${charterFee(c).toLocaleString("en-US")}.`, `Du hast den Charter nach ${CITIES[c.b].de} abgebrochen: Die Gebühr betrug ${charterFee(c).toLocaleString("de-DE")} $.`);
   return { ok: true };
 }
 /** Whether a plane flies a charter this week (it then takes no other work). */

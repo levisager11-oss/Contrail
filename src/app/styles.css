@@ -207,7 +207,7 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 .tut p { flex: 1; }
 .tut-n { opacity: 0.8; font-size: 12px; padding-top: 1px; }
 .tut button { text-decoration: underline; min-height: 32px; padding: 0 4px; font-size: 12.5px; flex: none; }
-.pickbar ~ .tut { top: 112px; }
+.pickbar ~ .tut { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); }
 .toast { left: 50%; transform: translateX(-50%); bottom: calc(66px + env(safe-area-inset-bottom)); max-width: min(92%, 430px); width: max-content; padding: 9px 14px; font-size: 13.5px; z-index: 40; text-align: center; animation: rise 0.2s ease-out; }
 .sheet ~ .toast { bottom: auto; top: 58px; }
 .tut ~ .toast { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); }
@@ -219,7 +219,24 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 .ticker { display: none; }
 
 /* Tutorial: what to tap pulses. */
-.tut-2 [data-tut="2"], .tut-4 [data-tut="4"], .tut-5 [data-tut="5"], .tut-6 [data-tut="6"] { animation: pulse 1s ease-in-out infinite; position: relative; z-index: 2; }
+.tut-2 [data-tut="2"], .tut-3 [data-tut="3"], .tut-4 [data-tut="4"], .tut-5 [data-tut="5"], .tut-7 [data-tut="7"], .tut-8 [data-tut="8"], .tut-9 [data-tut="9"], .tut-10 [data-tut="10"] { animation: pulse 1s ease-in-out infinite; position: relative; z-index: 2; }
+
+/* The next milestone (or money trouble) at the top of the map. */
+.goalchip { position: absolute; z-index: 15; top: 58px; left: 8px; max-width: calc(100% - 66px); display: flex; align-items: center; gap: 7px; padding: 6px 10px 8px; font-size: 13px; line-height: 1.25; text-align: left; background: var(--panel); color: var(--ink); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; animation: rise 0.2s ease-out; }
+.goalchip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goalchip small { text-transform: uppercase; letter-spacing: 0.05em; font-size: 10px; color: var(--ink2); margin-right: 2px; }
+.goalchip em { font-style: normal; color: var(--good); font-weight: 600; }
+.goalchip svg { flex: none; color: var(--accent); }
+.goalchip-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--good); }
+.goalchip.bad { background: var(--bad); color: #fff; border-color: var(--bad); padding-bottom: 6px; }
+.goalchip.bad svg { color: #fff; }
+
+/* Advice in the Plan panel, and the planners' pick in the shop. */
+.tip { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: var(--btn-radius); background: var(--panel2); border-left: 4px solid var(--line); font-size: 13.5px; }
+.tip.good { border-left-color: var(--good); } .tip.warn { border-left-color: var(--warn); } .tip.bad { border-left-color: var(--bad); }
+.tip.good, .tip.warn, .tip.bad { color: var(--ink); }
+.row.pick { border-color: var(--good); border-width: 2px; }
+.tag.good { background: var(--good); color: #fff; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent2); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent2) 55%, transparent); } }
 
 /* ---------- Modals ---------- */
@@ -306,6 +323,8 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
   .sheet { left: auto; right: 12px; top: 62px; bottom: 12px; width: 410px; max-height: none; border-bottom: var(--panel-border); border-radius: var(--radius); }
   .zoom { right: auto; left: 96px; top: 62px; }
   .pickbar, .tut { left: 150px; right: auto; width: 440px; }
+  .pickbar ~ .tut { top: auto; bottom: 12px; }
+  .goalchip { left: 150px; top: 62px; max-width: 440px; }
   .toast { bottom: 54px; }
   .sheet ~ .toast { top: auto; bottom: 54px; left: calc(50% - 160px); }
   .ticker { display: flex; align-items: center; gap: 8px; left: 96px; bottom: 12px; max-width: min(640px, calc(100% - 120px)); padding: 7px 12px; font-size: 13px; z-index: 6; }
@@ -329,6 +348,7 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
   .zoom button { width: 36px; height: 36px; }
   .pickbar, .tut { top: 48px; left: 58px; right: auto; width: min(42%, 330px); font-size: 12.5px; padding: 6px 8px; flex-wrap: wrap; }
   .pickbar ~ .tut { top: auto; bottom: 6px; }
+  .goalchip { top: 48px; left: 58px; max-width: min(42%, 330px); font-size: 12px; padding: 4px 8px 6px; }
   .zoom { top: auto; bottom: 8px; }
   .toast, .sheet ~ .toast, .tut ~ .toast { top: auto; bottom: 50px; left: 58px; transform: none; max-width: 40%; }
   .menu { padding: 6px; }
@@ -346,6 +366,7 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 @media (max-height: 500px) and (max-width: 560px) and (orientation: landscape) {
   .sheet { width: 62%; }
   .pickbar, .tut { width: auto; right: 6px; font-size: 11.5px; line-height: 1.28; flex-wrap: nowrap; padding: 5px 8px; gap: 6px; }
+  .goalchip { max-width: calc(100% - 64px); font-size: 11.5px; }
   .tut-n { font-size: 11px; }
   .tut button { min-height: 24px; }
   .toast, .sheet ~ .toast, .tut ~ .toast { max-width: 72%; }

@@ -15,6 +15,8 @@ export interface Goal {
   /** Reward in 1955 dollars (scaled to the year), or reputation points when small */
   cash?: number;
   rep?: number;
+  /** Only in games of this generation or later (see `Game.gen`): older careers keep their list as it was. */
+  gen?: number;
 }
 
 const regions = (me: Airline) => {
@@ -33,8 +35,11 @@ const rank = (g: Game) => 1 + g.airlines.filter((a) => a.alive && a.id !== 0 && 
 
 export const GOALS: Goal[] = [
   { id: "g-route", en: "Fly your first route", de: "Fliege deine erste Strecke", test: (_g, me) => Math.min(1, flying(me)), cash: 20_000 },
+  { id: "g-month", en: "Close a month with a profit", de: "Schliesse einen Monat mit Gewinn ab", test: (_g, me) => (me.months.some((m) => m.profit > 0) ? 1 : 0), cash: 25_000, gen: 2 },
+  { id: "g-2planes", en: "Have two planes", de: "Besitze zwei Flugzeuge", test: (_g, me) => me.planes.length / 2, cash: 30_000, gen: 2 },
   { id: "g-3routes", en: "Fly three routes", de: "Fliege drei Strecken", test: (_g, me) => flying(me) / 3, cash: 40_000 },
   { id: "g-5planes", en: "Have five planes", de: "Besitze fünf Flugzeuge", test: (_g, me) => me.planes.length / 5, cash: 80_000 },
+  { id: "g-year", en: "Finish a year with a profit", de: "Schliesse ein Jahr mit Gewinn ab", test: (_g, me) => (me.years.some((y) => y.profit > 0) ? 1 : 0), cash: 60_000, gen: 2 },
   { id: "g-100k", en: "Carry 100,000 passengers", de: "Befördere 100 000 Passagiere", test: (_g, me) => pax(me) / 1e5, rep: 4 },
   { id: "g-10routes", en: "Fly ten routes", de: "Fliege zehn Strecken", test: (_g, me) => flying(me) / 10, cash: 150_000 },
   { id: "g-jet", en: "Put your first jet into service", de: "Nimm deinen ersten Jet in Betrieb", test: (_g, me) => Math.min(1, jets(me)), rep: 5 },
@@ -49,6 +54,15 @@ export const GOALS: Goal[] = [
   { id: "g-60planes", en: "Have 60 planes", de: "Besitze 60 Flugzeuge", test: (_g, me) => me.planes.length / 60, cash: 3_000_000 },
   { id: "g-100m", en: "Carry 100 million passengers", de: "Befördere 100 Millionen Passagiere", test: (_g, me) => pax(me) / 1e8, rep: 8 },
 ];
+
+/** The milestones of a game: careers started before version 2.0 keep the list they began with. */
+export const goalsOf = (g: Game): Goal[] => GOALS.filter((x) => !x.gen || (g.gen ?? 0) >= x.gen);
+
+/** The bonus a milestone pays in a game, in the money of its year (0 when it pays in reputation). */
+export function bonusOf(g: Game, x: Goal): number {
+  if (!x.cash || g.mode !== "career") return 0;
+  return Math.round((x.cash * priceLevel(yearOf(g.week)) * [1.3, 1, 0.8][g.diff]) / 1000) * 1000;
+}
 
 export interface Ach {
   id: string;
@@ -87,6 +101,8 @@ export const ACHIEVEMENTS: Ach[] = [
   { id: "good-timing", icon: "⛽", en: "Good timing", de: "Gutes Timing", den: "Hold a fuel contract when an oil shock hits.", dde: "Halte einen Treibstoffvertrag, wenn ein Ölschock kommt.", test: (g, me) => !!g.flags.fuelCrisis && g.flags.fuelCrisis === g.week && !!me.fuelDeal && me.fuelDeal.until > g.week },
   { id: "comeback", icon: "🛟", en: "Back from the brink", de: "Zurück vom Abgrund", den: "Take the rescue loan and later finish a year with a profit.", dde: "Nimm den Rettungskredit und schliesse später ein Jahr mit Gewinn ab.", test: (g, me) => !!g.flags.rescued && me.years.some((y) => (y.y - 1954) * 52 > g.flags.rescued && y.profit > 0) },
   { id: "debt-free", icon: "🧾", en: "Owe nothing", de: "Nichts schuldig", den: "Have 20 planes, all owned, and no debt.", dde: "Besitze 20 Flugzeuge, alle gekauft, und habe keine Schulden.", test: (_g, me) => me.planes.length >= 20 && me.debt <= 0 && me.planes.every((p) => p.own) },
+  { id: "in-the-black", icon: "📈", en: "In the black", de: "Schwarze Zahlen", den: "Finish a whole year with a profit.", dde: "Schliesse ein ganzes Jahr mit Gewinn ab.", test: (_g, me) => me.years.some((y) => y.profit > 0) },
+  { id: "jet-age", icon: "🛬", en: "Into the jet age", de: "Ins Düsenzeitalter", den: "Lead your airline from 1955 into 1965.", dde: "Führe deine Airline von 1955 bis ins Jahr 1965.", test: (g) => g.mode === "career" && g.start === 0 && yearOf(g.week) >= 1965 },
   { id: "neon-nights", icon: "🌃", en: "Neon nights", de: "Neonnächte", den: "Lead your airline from the fifties into the eighties.", dde: "Führe deine Airline von den Fünfzigern in die Achtziger.", test: (g) => g.mode === "career" && g.start === 0 && yearOf(g.week) >= 1980 },
   { id: "career-done", icon: "🏁", en: "Eighty-five years aloft", de: "Fünfundachtzig Jahre in der Luft", den: "Finish a career in 2040.", dde: "Beende eine Karriere im Jahr 2040.", test: (g) => g.mode === "career" && !!g.over && g.over.why === "end" },
   { id: "hard-done", icon: "🦅", en: "The hard way", de: "Auf die harte Tour", den: "Finish a career on Hard.", dde: "Beende eine Karriere auf Schwer.", test: (g) => g.mode === "career" && g.diff === 2 && !!g.over && g.over.why === "end" },
@@ -95,31 +111,32 @@ export const ACHIEVEMENTS: Ach[] = [
 void real;
 
 export function goalsDone(g: Game): number {
-  return GOALS.filter((x) => g.flags[x.id]).length;
+  return goalsOf(g).filter((x) => g.flags[x.id]).length;
 }
+/** The first milestone not reached yet, or null. */
+export const nextGoal = (g: Game): Goal | null => goalsOf(g).find((x) => !g.flags[x.id]) ?? null;
 
 export function checkGoals(g: Game): void {
   const me = player(g);
   if (!me.alive) return;
-  const pl = priceLevel(yearOf(g.week));
   if (g.mode !== "daily") {
-    for (const x of GOALS) {
+    for (const x of goalsOf(g)) {
       if (g.flags[x.id]) continue;
       if (x.test(g, me) < 1) continue;
       g.flags[x.id] = g.week;
       let en = `Milestone: ${x.en}.`, de = `Meilenstein: ${x.de}.`;
-      if (x.cash && g.mode === "career") {
-        const v = Math.round((x.cash * pl * [1.3, 1, 0.8][g.diff]) / 1000) * 1000;
+      const v = bonusOf(g, x);
+      if (v > 0) {
         me.cash += v;
         en += ` The board pays a bonus of $${v.toLocaleString("en-US")}.`;
-        de += ` Der Verwaltungsrat zahlt einen Bonus von ${v.toLocaleString("de-CH")} $.`;
+        de += ` Der Verwaltungsrat zahlt einen Bonus von ${v.toLocaleString("de-DE")} $.`;
       } else if (x.rep) {
         me.rep = Math.min(100, me.rep + x.rep);
         en += " Your good name grows.";
         de += " Dein Ruf wächst.";
       }
       addNews(g, "goal", en, de);
-      g.fx.push({ t: "goal", d: x.id });
+      g.fx.push({ t: "goal", d: x.id, v });
     }
   }
   // Achievements count in the career and the daily challenge, not in the sandbox.

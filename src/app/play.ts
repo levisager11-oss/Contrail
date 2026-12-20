@@ -7,7 +7,9 @@ import { canFly, findRoute, openRoute, player, setJob, starterType, slotCost, de
 import type { Airline, Game, Plane, Route } from "../sim/types";
 import { emptyWeek, yearOf } from "../sim/types";
 import { S, emit, fail, openSheet, sfx, toast } from "./store";
-import { T, getLang } from "./i18n";
+import { T, getLang, money, moneySigned, dateOf } from "./i18n";
+import type { Tip } from "../sim/advice";
+import { planeOf, routeOf } from "../sim/game";
 
 export const cityName = (i: number) => (getLang() === "de" ? CITIES[i].de : CITIES[i].name);
 export const routeName = (r: { a: number; b: number }) => `${cityName(r.a)} – ${cityName(r.b)}`;
@@ -289,6 +291,20 @@ export function routeHints(g: Game, r: Route, fc: Forecast): Hint[] {
   return out.slice(0, 3);
 }
 
+/** The home for a quick first career: an easy start in the player's country, or in their part of the world, or New York. */
+export function quickHome(): string {
+  let cc = "", tz = "";
+  try { cc = ((navigator.language || "").split("-")[1] || "").toUpperCase(); } catch {}
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  const south = /America\/(Sao_Paulo|Argentina|Buenos_Aires|Bogota|Lima|Santiago|Caracas|Montevideo|Asuncion|La_Paz|Guayaquil|Recife|Fortaleza|Belem|Manaus|Bahia)/;
+  const mideast = /Asia\/(Dubai|Riyadh|Tehran|Baghdad|Jerusalem|Tel_Aviv|Beirut|Qatar|Kuwait|Amman|Damascus|Muscat|Bahrain)/;
+  const region = tz.startsWith("Europe/") ? "eu" : tz.startsWith("America/") ? (south.test(tz) ? "sa" : "na") : tz.startsWith("Africa/") ? "af"
+    : tz.startsWith("Asia/") ? (mideast.test(tz) ? "me" : "as") : tz.startsWith("Australia/") || tz.startsWith("Pacific/") ? "oc" : "";
+  const easy = CITIES.filter((c) => homeRating(c.i, 1955) === 2).sort((a, b) => b.pop[0] - a.pop[0]);
+  const pick = (cc && easy.find((c) => c.cc === cc)) || (region && easy.find((c) => c.region === region)) || null;
+  return pick ? pick.id : "nyc";
+}
+
 /** How easy a start from a city is in a year: 0 hard, 1 medium, 2 easy. */
 const ratingCache = new Map<string, number>();
 export function homeRating(city: number, year: number): number {
@@ -324,3 +340,60 @@ export const seatText = (t: PlaneType, lay: { b: number; f: number }) => {
   return [s.e, s.b, s.f];
 };
 export { airportClass, slotCost };
+
+// ---------- Advice in words ----------
+const planeLabel = (g: Game, id: number) => {
+  const p = planeOf(player(g), id);
+  return p ? `${PLANE[p.t].name} (${T("no.", "Nr.")} ${id})` : T(`plane no. ${id}`, `Flugzeug Nr. ${id}`);
+};
+const routeLabel = (g: Game, id: number) => {
+  const r = routeOf(player(g), id);
+  return r ? routeName(r) : "";
+};
+
+/** One line, for the strip at the top. */
+export function tipShort(g: Game, t: Tip): string {
+  switch (t.k) {
+    case "runway": return T(`Money runs out in about ${Math.max(1, t.weeks)} weeks: see what helps`, `Das Geld reicht noch etwa ${Math.max(1, t.weeks)} Wochen: sieh, was hilft`);
+    case "lease": return T(`Your leased ${planeLabel(g, t.plane)} loses ${money(-t.net)} a week`, `Deine geleaste ${planeLabel(g, t.plane)} verliert ${money(-t.net)} pro Woche`);
+    case "loss": return T(`${routeLabel(g, t.route)} loses ${money(-t.profit)} a week`, `${routeLabel(g, t.route)} verliert ${money(-t.profit)} pro Woche`);
+    case "idle": return T(`${planeLabel(g, t.plane)} stands idle`, `${planeLabel(g, t.plane)} steht herum`);
+    case "worn": return T(`${t.n} worn-out ${t.n === 1 ? "plane" : "planes"}`, `${t.n} abgenutzte ${t.n === 1 ? "Flugzeug" : "Flugzeuge"}`);
+    case "office": return T("One plane hardly pays for the office", "Ein Flugzeug bezahlt kaum das Büro");
+    case "fares": return T(`Better fares: about ${moneySigned(t.gain)} a week`, `Bessere Preise: etwa ${moneySigned(t.gain)} pro Woche`);
+    case "grow": return T(`A ${PLANE[t.pick.t.id].name} would earn about ${moneySigned(t.pick.how === "buy" ? t.pick.owned : t.pick.leased)} a week`, `Eine ${PLANE[t.pick.t.id].name} brächte etwa ${moneySigned(t.pick.how === "buy" ? t.pick.owned : t.pick.leased)} pro Woche`);
+  }
+}
+
+/** The whole advice: what is wrong (or could be better), why, and what to do. */
+export function tipText(g: Game, t: Tip): string {
+  const me = player(g);
+  switch (t.k) {
+    case "runway": return T(`At the pace of the last two months, your cash and the bank's credit last about ${Math.max(1, t.weeks)} more weeks. The points below cost you the most: start with the first one.`, `Im Tempo der letzten zwei Monate reichen deine Kasse und der Kredit der Bank noch etwa ${Math.max(1, t.weeks)} Wochen. Die Punkte unten kosten dich am meisten: Fang beim ersten an.`);
+    case "lease": {
+      const p = planeOf(me, t.plane);
+      const fee = p && p.leaseEnd > g.week ? p.lease * 12 : 0;
+      return T(`Your leased ${planeLabel(g, t.plane)} brings ${moneySigned(t.net)} a week after its lease of ${money(p?.lease ?? 0)}, its crews and its share of the office. Put it on a better route, or give it back on its page${fee ? ` (now a fee of ${money(fee)}; free from ${dateOf(p!.leaseEnd)})` : " (free now)"}.`, `Deine geleaste ${planeLabel(g, t.plane)} bringt nach Leasing (${money(p?.lease ?? 0)}), Crews und Büroanteil ${moneySigned(t.net)} pro Woche. Setz sie auf eine bessere Strecke oder gib sie auf ihrer Seite zurück${fee ? ` (jetzt mit einer Gebühr von ${money(fee)}; gratis ab ${dateOf(p!.leaseEnd)})` : " (jetzt gratis)"}.`);
+    }
+    case "loss": {
+      const r = routeLabel(g, t.route), x = money(-t.profit);
+      switch (t.why) {
+        case "empty": return T(`${r} loses ${x} a week: there are more seats than travellers. Fly it less often, or with a smaller plane.`, `${r} verliert ${x} pro Woche: Es gibt mehr Sitze als Reisende. Flieg sie seltener oder mit einem kleineren Flugzeug.`);
+        case "cheap": return T(`${r} loses ${x} a week although the planes are full: the fares are too low. Try “Suggest fares” on the route.`, `${r} verliert ${x} pro Woche, obwohl die Flugzeuge voll sind: Die Preise sind zu tief. Versuch „Preise vorschlagen“ auf der Strecke.`);
+        case "rivals": return T(`${r} loses ${x} a week: rivals take most of the travellers. Lower the fares, fly more often, or close the route.`, `${r} verliert ${x} pro Woche: Rivalen holen sich die meisten Reisenden. Senke die Preise, flieg öfter oder schliesse die Strecke.`);
+        case "tired": return T(`${r} loses ${x} a week: its plane is worn out, breaks down and costs more upkeep. Send it to the workshop.`, `${r} verliert ${x} pro Woche: Ihr Flugzeug ist abgenutzt, hat Pannen und kostet mehr Unterhalt. Schick es in die Werft.`);
+        default: return T(`${r} loses ${x} a week: at this distance the plane costs more to fly than the tickets bring. Another type of plane or another route would do better.`, `${r} verliert ${x} pro Woche: Auf dieser Distanz kostet das Flugzeug mehr, als die Tickets bringen. Ein anderer Flugzeugtyp oder eine andere Strecke wäre besser.`);
+      }
+    }
+    case "idle": return T(`${planeLabel(g, t.plane)} stands idle, and its crews are paid all the same. Give it a route or a charter, or sell it.`, `${planeLabel(g, t.plane)} steht herum, und die Crews werden trotzdem bezahlt. Gib ihm eine Strecke oder einen Charter, oder verkaufe es.`);
+    case "worn": return T(`${t.n} ${t.n === 1 ? "plane is" : "planes are"} below 45% condition: they break down more often and cost more upkeep. Send them to the workshop under Fleet.`, `${t.n} ${t.n === 1 ? "Flugzeug ist" : "Flugzeuge sind"} unter 45% Zustand: Sie haben öfter Pannen und kosten mehr Unterhalt. Schick sie unter Flotte in die Werft.`);
+    case "office": return T(`Your routes bring ${moneySigned(t.routes)} a week, but crews on the ground, the office and the desks at the airports cost ${money(t.fixed)} whatever you fly. More planes on good routes share those costs: that is how an airline starts to earn.`, `Deine Strecken bringen ${moneySigned(t.routes)} pro Woche, aber Crews am Boden, das Büro und die Schalter an den Flughäfen kosten ${money(t.fixed)}, egal wie viel du fliegst. Mehr Flugzeuge auf guten Strecken teilen sich diese Kosten: So beginnt eine Airline zu verdienen.`);
+    case "fares": return T(`Your planners' fares would bring about ${moneySigned(t.gain)} more a week. Demand grows every year, so fares that were right last year may be too low now.`, `Die Preise deiner Planer brächten etwa ${moneySigned(t.gain)} mehr pro Woche. Die Nachfrage wächst jedes Jahr, darum sind letztjährige Preise heute vielleicht zu tief.`);
+    case "grow": {
+      const k = t.pick, name = PLANE[k.t.id].name, route = `${cityName(k.a)} – ${cityName(k.b)}`;
+      return k.how === "buy"
+        ? T(`You can afford another plane. A ${name} bought now would bring about ${moneySigned(k.owned)} a week on ${route}, after its crews and its share of the office.`, `Du kannst dir ein weiteres Flugzeug leisten. Eine jetzt gekaufte ${name} brächte auf ${route} etwa ${moneySigned(k.owned)} pro Woche, nach Crews und Büroanteil.`)
+        : T(`Time for another plane. A leased ${name} would bring about ${moneySigned(k.leased)} a week on ${route}, after its lease, its crews and its share of the office.`, `Zeit für ein weiteres Flugzeug. Eine geleaste ${name} brächte auf ${route} etwa ${moneySigned(k.leased)} pro Woche, nach Leasing, Crews und Büroanteil.`);
+    }
+  }
+}
