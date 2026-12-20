@@ -450,8 +450,8 @@ const CARDS: Record<string, CardDef> = {
         const o = r.pick(g.used);
         return { t: o.t, born: o.born, cond: o.cond, price: Math.round(o.price * 0.62) };
       }
-      // New careers: only a plane that would earn its keep from the bases, and only for money the airline has.
-      const good = g.used.map((o) => ({ o, i: usedIdea(g, me, o) })).filter((x) => x.i && x.i.owned > x.i.profit * 0.15 && x.o.price * 0.62 <= me.cash * 0.8);
+      // New careers: only a plane that would earn its keep from the bases with room to spare (a busy season flatters), and only for money the airline has.
+      const good = g.used.map((o) => ({ o, i: usedIdea(g, me, o) })).filter((x) => x.i && x.i.owned > x.i.profit * 0.3 && x.o.price * 0.62 <= me.cash * 0.8);
       if (!good.length) return null;
       const { o, i } = r.pick(good);
       return { t: o.t, born: o.born, cond: o.cond, price: Math.round(o.price * 0.62), a: i!.a, b: i!.b, net: Math.round(i!.owned) };
@@ -528,6 +528,19 @@ function rescueSum(g: Game): number {
   const v = Math.max(-me.cash * 1.4, creditLimit(g, me) * 0.4, 300_000 * priceLevel(yearOf(g.week)));
   const mag = Math.pow(10, Math.floor(Math.log10(v)) - 1);
   return Math.ceil(v / mag) * mag;
+}
+
+/** Deals a card of one kind now, if it can come up at all (for checks of a card's rules). */
+export function dealCard(g: Game, kind: string): Card | null {
+  const def = CARDS[kind];
+  if (!def) return null;
+  const r = new Rng(g.rs);
+  const d = def.make(g, player(g), r);
+  g.rs = r.s;
+  if (!d) return null;
+  const c: Card = { t: kind, w: g.week, d };
+  g.cards.push(c);
+  return c;
 }
 
 export interface CardView {
