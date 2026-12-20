@@ -15,6 +15,8 @@ import { runCargo, runCharters } from "./cargo";
 import { checkGoals } from "./goals";
 
 export const SAVE_VERSION = 1;
+/** The generation of new careers and sandboxes (see `Game.gen`). */
+export const GEN = 2;
 
 export interface NewGame {
   seed: number;
@@ -27,7 +29,7 @@ export interface NewGame {
   hub: string;
   year?: number;
   cash?: number;
-  /** Tests only: start a hard career the way they were before version 1.4 (no rules marker). */
+  /** Tests only: start a game the way games were before version 2.0 (no generation), and a hard one as before version 1.4 (no rules marker). */
   oldRules?: boolean;
   rivals?: number;
   events?: boolean;
@@ -93,6 +95,8 @@ export function newGame(o: NewGame): Game {
   };
   // New hard careers play on the tighter market; games started before keep theirs (see `tightMarket`).
   if (o.diff === 2 && o.mode !== "daily" && !o.oldRules) g.rules = HARD_RULES;
+  // New careers and sandboxes get the smoother first years; the daily challenge stays as it always was.
+  if (o.mode !== "daily" && !o.oldRules) g.gen = GEN;
   const me = makeAirline(0, o.name || "Contrail", (o.code || o.name || "CT").replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "CT", o.color, o.color2 ?? "#ffffff", hub, cash);
   const st = starterType(year);
   const first = makePlane(me, st, start - 52 * Math.min(4, Math.max(2, year - st.from)), start, true, defaultLayout(st, year));
@@ -532,7 +536,7 @@ function fleetWeek(g: Game, al: Airline, r: Rng): void {
       al.rep = Math.max(0, al.rep - (2.4 * p.out) / Math.max(4, al.planes.length));
       if (al.id === 0) {
         g.flags.breakdowns = (g.flags.breakdowns || 0) + 1;
-        addNews(g, "bad", `Your ${t.name} (no. ${p.id}) broke down: flights were cancelled, repairs cost $${Math.round(c).toLocaleString("en-US")}.`, `Deine ${t.name} (Nr. ${p.id}) hatte eine Panne: Flüge fielen aus, die Reparatur kostete ${Math.round(c).toLocaleString("de-CH")} $.`);
+        addNews(g, "bad", `Your ${t.name} (no. ${p.id}) broke down: flights were cancelled, repairs cost $${Math.round(c).toLocaleString("en-US")}.`, `Deine ${t.name} (Nr. ${p.id}) hatte eine Panne: Flüge fielen aus, die Reparatur kostete ${Math.round(c).toLocaleString("de-DE")} $.`);
       }
     }
   }

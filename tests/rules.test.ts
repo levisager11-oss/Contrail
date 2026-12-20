@@ -9,7 +9,8 @@ import { temper } from "../src/sim/rivals";
 import type { Game } from "../src/sim/types";
 
 // Numbers recorded with the game as it was before the tighter hard market (commit 912f617).
-// Easy, normal, the daily challenge and hard careers started before must play exactly as they did.
+// Easy, normal, the daily challenge and hard careers started before must play exactly as they did
+// (careers started before version 2.0 carry no generation and keep their first years as they were).
 const fp = (g: Game) => ({ cash: player(g).cash, routes: player(g).routes.length, planes: player(g).planes.length, score: scoreOf(g), rivals: g.airlines.slice(1).map((a) => a.routes.length) });
 const same = (got: ReturnType<typeof fp>, want: ReturnType<typeof fp>) => {
   expect({ ...got, cash: 0 }).toEqual({ ...want, cash: 0 });
@@ -53,8 +54,8 @@ describe("market rules", () => {
   });
   it("keeps easy, normal and old hard careers exactly as they were", () => {
     for (const [hub, seed, diff, style, want] of CAREERS) {
-      // the hard one is started the way hard careers were before version 1.4
-      const g = newGame({ seed, mode: "career", diff, name: "T", color: "#d33", hub, oldRules: diff === 2 });
+      // started the way careers were before version 2.0 (and the hard one as before version 1.4)
+      const g = newGame({ seed, mode: "career", diff, name: "T", color: "#d33", hub, oldRules: true });
       runBot(g, style, undefined, 1963);
       same(fp(g), want);
     }

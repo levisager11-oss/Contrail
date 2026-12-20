@@ -4,10 +4,12 @@ import { useEffect, useState } from "preact/hooks";
 import type { Game, Mode } from "../sim/types";
 import { yearOf } from "../sim/types";
 import { tick, player, scoreOf, newGame, type NewGame } from "../sim/game";
+import { GOALS, nextGoal } from "../sim/goals";
+import { runway } from "../sim/advice";
 import { dailyGame, utcDay } from "../sim/daily";
 import { botStep } from "../sim/bot";
 import { loadSave, writeSave, type SaveFile } from "./save";
-import { detectLang, setLang, T, type Lang } from "./i18n";
+import { detectLang, setLang, T, money, moneySigned, int, type Lang } from "./i18n";
 import { applyTheme } from "./themes";
 import { audio, type Sfx } from "./audio";
 
@@ -105,6 +107,12 @@ export function tokiEvent(name: string): void {
     toki()?.event(name);
   } catch {}
 }
+/** A stats moment that belongs to one game: sent the first time it happens there (the flag is saved with the game). */
+export function tokiOnce(g: Game, name: string): void {
+  if (g.flags["e:" + name]) return;
+  g.flags["e:" + name] = g.week || 1;
+  tokiEvent(name);
+}
 
 // ---------- Look ----------
 export function lookEra(): number {
@@ -189,12 +197,17 @@ export function startGame(o: NewGame): void {
   const g = newGame(o);
   enter(g);
   if (o.mode === "sandbox") tokiEvent("sandbox-start");
+  if (o.mode === "career") tokiEvent("career-start");
 }
 export function startDaily(): void {
   const day = utcDay();
   const s = S.save.set;
   const old = S.save.daily;
-  enter(old && old.day === day ? old : dailyGame(day, s.name || "Contrail", s.color));
+  if (old && old.day === day) enter(old);
+  else {
+    enter(dailyGame(day, s.name || "Contrail", s.color));
+    tokiEvent("daily-start");
+  }
 }
 export function resume(mode: Mode): void {
   const g = S.save[mode];
@@ -271,6 +284,13 @@ function handleFx(g: Game): void {
         break;
       case "year": {
         sendScores(g, false);
+        if (g.mode === "career") {
+          const rec = me.years[me.years.length - 1];
+          if (rec && rec.y === f.d && rec.profit > 0) tokiOnce(g, "first-profit-year");
+          if (g.start === 0 && (f.d === 1959 || f.d === 1969)) tokiOnce(g, `year-${f.d + 1}`);
+          // The first ten years have a list of their own.
+          if (g.start === 0 && f.d === 1964) tokiScore(scoreOf(g), "decade");
+        }
         if (auto || g.mode !== "sandbox") {
           if (auto) S.ui.overlays.push({ k: "year", y: f.d });
           else toast(T(`${f.d} is over. The year's report is under Money.`, `${f.d} ist vorbei. Der Jahresbericht steht unter Geld.`), "info", { k: "money", tab: "reports" });
@@ -278,14 +298,27 @@ function handleFx(g: Game): void {
         sfx("year_end", 0.8);
         break;
       }
-      case "month":
+      case "month": {
         persist();
+        const m = me.months[me.months.length - 1];
+        if (g.mode === "career" && m && m.profit > 0) tokiOnce(g, "first-profit-month");
+        // Losing money fast: said once, plainly, with the way to the advice.
+        const left = g.opt.rich ? null : runway(g, me);
+        if (left !== null && left < 26 && !(g.flags.runWarn && g.week - g.flags.runWarn < 26)) {
+          g.flags.runWarn = g.week;
+          sfx("warning");
+          toast(T(`At this pace your money runs out in about ${Math.max(1, Math.round(left))} weeks. Tap for what to do.`, `In diesem Tempo ist dein Geld in etwa ${Math.max(1, Math.round(left))} Wochen weg. Tippe für das, was hilft.`), "bad", { k: "goals" });
+          if (auto) S.ui.paused = true;
+        }
         break;
-      case "warn":
+      }
+      case "warn": {
         sfx("warning");
-        toast(T("Warning: see the news.", "Warnung: siehe Nachrichten."), "bad", { k: "news" });
+        const last = [...g.news].reverse().find((n) => n.k === "bad");
+        toast(last ? (lang() === "de" ? last.de : last.en) : T("Warning: see the news.", "Warnung: siehe Nachrichten."), "bad", { k: "news" });
         if (auto) S.ui.paused = true;
         break;
+      }
       case "delivery": {
         const p = me.planes.find((x) => x.id === f.d);
         if (p) {
@@ -295,10 +328,24 @@ function handleFx(g: Game): void {
         }
         break;
       }
-      case "goal":
+      case "goal": {
         sfx("stamp");
-        toast(T("Milestone reached!", "Meilenstein erreicht!"), "good", { k: "goals" });
+        const x = GOALS.find((q) => q.id === f.d);
+        const name = x ? (lang() === "de" ? x.de : x.en) : "";
+        const bonus = f.v ? ` · +${money(f.v)}` : "";
+        // The very first flights of a new career are worth a moment of their own.
+        if (f.d === "g-route" && g.mode === "career" && g.gen) {
+          const r = me.routes.find((q) => q.last.legs > 0);
+          const guests = r ? r.last.pax[0] + r.last.pax[1] + r.last.pax[2] : 0;
+          const next = nextGoal(g);
+          S.ui.overlays.push({ k: "result", title: T("Your first flights have landed!", "Deine ersten Flüge sind gelandet!"), text: [
+            r ? T(`${cityLine(r.a, r.b)}: ${int(guests)} guests in the first week, ${moneySigned(r.last.rev - r.last.cost)} for the route.`, `${cityLine(r.a, r.b)}: ${int(guests)} Gäste in der ersten Woche, ${moneySigned(r.last.rev - r.last.cost)} für die Strecke.`) : "",
+            f.v ? T(`The board pays you a bonus of ${money(f.v)}.`, `Der Verwaltungsrat zahlt dir einen Bonus von ${money(f.v)}.`) : "",
+            next ? T(`Next milestone: ${next.en}. It is always shown at the top.`, `Nächster Meilenstein: ${next.de}. Er steht immer oben.`) : "",
+          ].filter(Boolean).join(" ") });
+        } else toast(T(`Milestone: ${name}${bonus}`, `Meilenstein: ${name}${bonus}`), "good", { k: "goals" });
         break;
+      }
       case "ach":
         tokiAch(f.d);
         if (f.d === "went-public") tokiEvent("went-public");
@@ -343,6 +390,8 @@ export function sendScores(g: Game, end: boolean): void {
   }
 }
 
+const cityLine = (a: number, b: number) => (lang() === "de" ? `${CITIES[a].de} – ${CITIES[b].de}` : `${CITIES[a].name} – ${CITIES[b].name}`);
+
 function finish(g: Game): void {
   if (g.flags.finished) return;
   g.flags.finished = 1;
@@ -377,6 +426,8 @@ export function frame(now: number): void {
     tick(g);
     const me = player(g);
     if (me.planes.length > (g.flags.maxFleet || 0)) g.flags.maxFleet = me.planes.length;
+    if (g.mode === "career" && me.planes.length >= 2) tokiOnce(g, "second-plane");
+    if (g.mode === "career" && g.flags.rescued) tokiOnce(g, "rescue-loan");
     if (g.fx.length || g.over) handleFx(g);
     if (blocked() || S.ui.paused) {
       acc = 0;

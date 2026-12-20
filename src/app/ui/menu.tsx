@@ -9,7 +9,7 @@ import { S, emit, focusCity, persist, refreshLook, resume, sfx, startDaily, star
 import { T, TT, dateOf, int, money } from "../i18n";
 import { THEMES, applyTheme } from "../themes";
 import { Btn, Icon, Logo, Seg, Slider } from "./bits";
-import { cityName, homeRating } from "../play";
+import { cityName, homeRating, quickHome } from "../play";
 import { SettingsBody } from "./sheets";
 
 const COLORS = ["#c8402b", "#e2681d", "#d9a400", "#2f8f4e", "#12908e", "#1f6fd6", "#6a4fd8", "#c2327f", "#2a2118"];
@@ -20,6 +20,15 @@ export function Menu() {
   const plan = useMemo(() => dailyPlan(day), [day]);
   const dailyRun = sv.daily && sv.daily.day === day ? sv.daily : null;
   const go = (mode: Mode) => { S.ui.screen = "setup"; S.ui.setupMode = mode; sfx("ui_open"); emit(); };
+  const quick = useMemo(() => quickHome(), []);
+  // One tap from the title to the map: a normal career from an easy home, with the guide unless it was played through before.
+  const quickStart = () => {
+    const seed = (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0;
+    startGame({ seed, mode: "career", diff: 1, name: sv.set.name || "Contrail", color: sv.set.color || COLORS[0], hub: quick });
+    if (S.g && !sv.set.tutorial) S.g.tutorial = 1;
+    sfx("plane_takeoff");
+    emit();
+  };
   return (
     <div class="menu">
       <div class="menu-card">
@@ -35,8 +44,8 @@ export function Menu() {
           <div class="menu-list">
             <div class="menu-mode">
               <div class="menu-mode-head"><b>{T("Career", "Karriere")}</b><small>{T("1955 to 2040. The company value at the end is your score.", "1955 bis 2040. Der Firmenwert am Ende sind deine Punkte.")}</small></div>
-              {sv.career && !sv.career.over ? <Btn kind="main" wide onClick={() => resume("career")}>{T("Continue", "Weiter")} · {player(sv.career).name} · {dateOf(sv.career.week)}<small>{money(player(sv.career).value)}</small></Btn> : null}
-              <Btn kind={sv.career && !sv.career.over ? "plain" : "main"} wide onClick={() => go("career")}>{T("New career", "Neue Karriere")}</Btn>
+              {sv.career && !sv.career.over ? <Btn kind="main" wide onClick={() => resume("career")}>{T("Continue", "Weiter")} · {player(sv.career).name} · {dateOf(sv.career.week)}<small>{money(player(sv.career).value)}</small></Btn> : <Btn kind="main" wide onClick={quickStart}>{T("Start flying", "Losfliegen")} · {cityName(CITIES.find((c) => c.id === quick)!.i)}<small>{sv.set.tutorial ? T("Normal, from 1955", "Normal, ab 1955") : T("A guide shows you the first steps", "Eine Anleitung zeigt dir die ersten Schritte")}</small></Btn>}
+              <Btn kind="plain" wide onClick={() => go("career")}>{sv.career && !sv.career.over ? T("New career", "Neue Karriere") : T("Choose home and difficulty", "Heimat und Schwierigkeit wählen")}</Btn>
               {sv.best > 0 ? <small class="menu-best">{T("Your best", "Dein Bestes")}: <b class="num">{int(sv.best)}</b></small> : null}
             </div>
             <div class="menu-mode">

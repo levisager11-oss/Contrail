@@ -8,6 +8,7 @@ import { priceLevel, fuelBase } from "./econ";
 import { PLANE, listPrice } from "./planes";
 import { airportClass, dist } from "./market";
 import { addNews, pay, player, openRoute, findRoute, planeValue, makePlane, defaultLayout, creditLimit } from "./game";
+import { usedIdea } from "./advice";
 
 type Pair = [string, string];
 
@@ -209,7 +210,7 @@ const usd = (v: number): Pair => {
   if (a >= 1e9) return [`$${f(a / 1e9, 2, false)}B`, `${f(a / 1e9, 2, true)} Mrd. $`];
   if (a >= 1e6) return [`$${f(a / 1e6, a >= 1e7 ? 1 : 2, false)}M`, `${f(a / 1e6, a >= 1e7 ? 1 : 2, true)} Mio. $`];
   if (a >= 10000) return [`$${Math.round(a / 1000)}k`, `${Math.round(a / 1000)} Tsd. $`];
-  return [`$${Math.round(a).toLocaleString("en-US")}`, `${Math.round(a).toLocaleString("de-CH")} $`];
+  return [`$${Math.round(a).toLocaleString("en-US")}`, `${Math.round(a).toLocaleString("de-DE")} $`];
 };
 /** A sum that hurts a little at the airline's size: about `weeks` weeks of revenue, never tiny. */
 function sum(g: Game, me: Airline, weeks: number): number {
@@ -435,11 +436,25 @@ const CARDS: Record<string, CardDef> = {
   bargain: {
     icon: "plane",
     title: ["A plane going cheap", "Ein Flugzeug zum Sonderpreis"],
-    text: (g, d) => { const t = PLANE[d.t]; const u = usd(d.price); return [`An airline in trouble must sell its ${t.name}, ${Math.round((g.week - d.born) / 52)} years old, today. Price: ${u[0]}, well under its worth.`, `Eine Airline in Not muss heute eine ${t.name} verkaufen, ${Math.round((g.week - d.born) / 52)} Jahre alt. Preis: ${u[1]}, klar unter Wert.`]; },
+    text: (g, d) => {
+      const t = PLANE[d.t]; const u = usd(d.price);
+      const out: Pair = [`An airline in trouble must sell its ${t.name}, ${Math.round((g.week - d.born) / 52)} years old, today. Price: ${u[0]}, well under its worth.`, `Eine Airline in Not muss heute eine ${t.name} verkaufen, ${Math.round((g.week - d.born) / 52)} Jahre alt. Preis: ${u[1]}, klar unter Wert.`];
+      if (d.a === undefined) return out;
+      // New careers: the planners say what it would bring.
+      const n = usd(d.net), a = CITIES[d.a], b = CITIES[d.b];
+      return [`${out[0]} Your planners: on ${a.name} – ${b.name} it would bring about ${n[0]} a week after its crews and its share of the office.`, `${out[1]} Deine Planer: Auf ${a.de} – ${b.de} brächte sie nach Crews und Büroanteil etwa ${n[1]} pro Woche.`];
+    },
     make: (g, me, r) => {
       if (!g.used.length) return null;
-      const o = r.pick(g.used);
-      return { t: o.t, born: o.born, cond: o.cond, price: Math.round(o.price * 0.62) };
+      if ((g.gen ?? 0) < 2) {
+        const o = r.pick(g.used);
+        return { t: o.t, born: o.born, cond: o.cond, price: Math.round(o.price * 0.62) };
+      }
+      // New careers: only a plane that would earn its keep from the bases with room to spare (a busy season flatters), and only for money the airline has.
+      const good = g.used.map((o) => ({ o, i: usedIdea(g, me, o) })).filter((x) => x.i && x.i.owned > x.i.profit * 0.3 && x.o.price * 0.62 <= me.cash * 0.8);
+      if (!good.length) return null;
+      const { o, i } = r.pick(good);
+      return { t: o.t, born: o.born, cond: o.cond, price: Math.round(o.price * 0.62), a: i!.a, b: i!.b, net: Math.round(i!.owned) };
     },
     opts: (_g, d) => [
       { en: "Buy it", de: "Kaufen", note: cost(d.price), run: (g, me) => {
@@ -448,6 +463,8 @@ const CARDS: Record<string, CardDef> = {
         const t = PLANE[d.t];
         const p = makePlane(me, t, d.born, g.week, true, defaultLayout(t, yearOf(g.week)));
         p.cond = d.cond;
+        // New careers: like a used plane from the market, it had its last big check three years ago.
+        if (d.a !== undefined) { p.cabin = g.week - 52 * 4; p.lastCheck = g.week - 52 * 3; }
         me.planes.push(p);
         return [`The ${t.name} is yours and ready to fly. Give it a route.`, `Die ${t.name} gehört dir und ist startklar. Gib ihr eine Strecke.`];
       } },
@@ -511,6 +528,19 @@ function rescueSum(g: Game): number {
   const v = Math.max(-me.cash * 1.4, creditLimit(g, me) * 0.4, 300_000 * priceLevel(yearOf(g.week)));
   const mag = Math.pow(10, Math.floor(Math.log10(v)) - 1);
   return Math.ceil(v / mag) * mag;
+}
+
+/** Deals a card of one kind now, if it can come up at all (for checks of a card's rules). */
+export function dealCard(g: Game, kind: string): Card | null {
+  const def = CARDS[kind];
+  if (!def) return null;
+  const r = new Rng(g.rs);
+  const d = def.make(g, player(g), r);
+  g.rs = r.s;
+  if (!d) return null;
+  const c: Card = { t: kind, w: g.week, d };
+  g.cards.push(c);
+  return c;
 }
 
 export interface CardView {

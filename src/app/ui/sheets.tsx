@@ -10,9 +10,9 @@ import {
   orderPlane, buyUsed, sellPlane, refitCost, setLayout, overhaulCost, overhaul, closeRoute, setJob, setFare, openBase, borrow, repay, fuelOffer, signFuel,
   sharePrice, canGoPublic, sellShares, buyShares, defaultLayout, seatsTotal, canLease, orderSlots, canPay,
 } from "../../sim/game";
-import { bestRouteFor } from "../../sim/bot";
 import { buyoutPrice, canBuyOut, buyOut } from "../../sim/rivals";
-import { GOALS, ACHIEVEMENTS } from "../../sim/goals";
+import { ACHIEVEMENTS, goalsOf, bonusOf } from "../../sim/goals";
+import { advise, extraTips, ledger, lossWhy, planeNet, tipTone, typeIdeas, usedIdea, type Idea, type Tip } from "../../sim/advice";
 import { CONVERT_WEEKS, buildsFreighter, canFreight, charterFee, convert, convertCost, fitsCharter, freeFor, freighterPrice, suggestFreight, takeCharter, breakCharter, tonneRate, tonnesOf } from "../../sim/cargo";
 import { AUTO_FROM, REGIONS, autoOf, autoOpen, defaultAuto, fire, hire, routeRegion, salary, type Brief } from "../../sim/auto";
 import type { Region } from "../../sim/cities";
@@ -22,7 +22,7 @@ import { S, emit, openSheet, closeSheet, closeAll, sfx, toast, fail, overlay, fo
 import { T, TT, money, moneySigned, num, int, pct, km, dateOf, monthName, getLang } from "../i18n";
 import { THEMES, newsVoice, NEWS_LABEL } from "../themes";
 import { Bar, Btn, Chart, Icon, PlaneArt, Seg, Slider, Stack, Stat, Stepper } from "./bits";
-import { act, airportClass, bestPlaneFor, cityName, demandWeek, draftRoute, flightHours, hoursLeft, myCities, openNewRoute, reachable, routeHints, routeIdeas, routeName, slotCost, startPick, suggestFares, whyText } from "../play";
+import { act, airportClass, bestPlaneFor, cityName, demandWeek, draftRoute, flightHours, hoursLeft, myCities, openNewRoute, reachable, routeHints, routeIdeas, routeName, slotCost, startPick, suggestFares, tipText, whyText } from "../play";
 
 const g0 = () => S.g!;
 
@@ -124,6 +124,7 @@ function DraftSheet({ a, b }: { a: number; b: number }) {
             <Stat label={T("Forecast: seats filled", "Prognose: Auslastung")} value={pct(best.fc.lf)} sub={T(`at ${pct(best.fare)} of the usual fare`, `bei ${pct(best.fare)} des üblichen Preises`)} />
             <Stat label={T("Forecast: profit a week", "Prognose: Gewinn pro Woche")} value={moneySigned(best.fc.profit)} tone={best.fc.profit >= 0 ? "good" : "bad"} />
           </div>
+          {best.fc.profit < 0 ? <Note tone="warn">{draftWhy(g, r, best.fc.week)}</Note> : null}
           {best.plane.jobs.length ? <Note>{T("Open the route, then add this plane on the route's page.", "Eröffne die Strecke und füge dieses Flugzeug dann auf der Streckenseite hinzu.")}</Note> : null}
         </div>
       ) : (
@@ -132,6 +133,17 @@ function DraftSheet({ a, b }: { a: number; b: number }) {
       {cost > 0 ? <Note>{T("The price is for landing rights and a desk at airports that are new to you.", "Der Preis ist für Landerechte und einen Schalter an Flughäfen, die neu für dich sind.")}</Note> : null}
     </Frame>
   );
+}
+
+/** Why a new route would lose money, in a sentence. */
+function draftWhy(g: Game, r: Route, w: Route["last"]): string {
+  const me = player(g);
+  const fake = { ...r, fare: [1, 1, 1] as [number, number, number] };
+  switch (lossWhy(g, me, fake, w)) {
+    case "empty": return T("It would lose money: your plane has more seats than this route has travellers. A smaller plane, or a bigger city, would do better.", "Sie würde Geld verlieren: Dein Flugzeug hat mehr Sitze, als diese Strecke Reisende hat. Ein kleineres Flugzeug oder eine grössere Stadt wäre besser.");
+    case "rivals": return T("It would lose money: other airlines already carry most of the travellers here.", "Sie würde Geld verlieren: Andere Airlines tragen hier schon die meisten Reisenden.");
+    default: return T("It would lose money: at this distance your plane costs more to fly than the tickets bring. Try a city nearer or farther away, or another plane.", "Sie würde Geld verlieren: Auf dieser Distanz kostet dein Flugzeug mehr, als die Tickets bringen. Versuch eine nähere oder fernere Stadt oder ein anderes Flugzeug.");
+  }
 }
 
 // ---------- Routes ----------
@@ -158,9 +170,17 @@ function RoutesSheet() {
     <Frame title={T("Routes", "Strecken")} sub={T(`${me.routes.length} routes`, `${me.routes.length} Strecken`)} icon="routes"
       foot={<Btn kind="main" wide onClick={() => { focusCity(me.hub); startPick(me.hub); }}>{T("New route from home", "Neue Strecke ab Heimatflughafen")}</Btn>}>
       {list.length > 3 ? <Seg value={sort} onChange={setSort} options={[["profit", T("Profit", "Gewinn")], ["load", T("Emptiest", "Leerste")], ["name", T("A–Z", "A–Z")]]} /> : null}
+      {list.length > 1 ? <Btn small onClick={() => { allFares(g); sfx("cash", 0.5); toast(T("Your planners set the fares on every route.", "Deine Planer haben die Preise auf allen Strecken gesetzt."), "good"); }}>{T("Suggest fares on every route", "Preise auf allen Strecken vorschlagen")}</Btn> : null}
       {list.length ? list.map((r) => <RouteRow r={r} push />) : <Note>{T("No routes yet. Tap a city on the map, then “New route”.", "Noch keine Strecken. Tippe auf der Karte auf eine Stadt, dann auf „Neue Strecke“.")}</Note>}
     </Frame>
   );
+}
+
+/** The planners' fares on every route that has a plane. */
+export function allFares(g: Game): void {
+  const me = player(g);
+  for (const r of me.routes) if (me.planes.some((p) => !p.fr && p.jobs.some((j) => j.r === r.id))) suggestFares(g, r);
+  emit();
 }
 
 function RouteSheet({ id }: { id: number }) {
@@ -269,9 +289,11 @@ function FleetSheet() {
   const wornAll = tired.length;
   const worn = tired.slice(0, Math.max(1, Math.ceil(me.planes.length / 6)));
   const wornCost = worn.reduce((s, p) => s + overhaulCost(g, p), 0);
+  // What each plane brought last week, after its own costs.
+  const net = (p: Plane) => { const n = p.jobs.length ? planeNet(g, me, p) : null; return n === null ? null : <small class={n >= 0 ? "good" : "bad"}>{moneySigned(n)} {T("a week", "pro Woche")}</small>; };
   return (
     <Frame title={T("Fleet", "Flotte")} sub={T(`${me.planes.length} planes · ${int(seats)} seats`, `${me.planes.length} Flugzeuge · ${int(seats)} Sitze`)} icon="plane"
-      foot={<Btn kind="main" wide tut="6" onClick={() => openSheet({ k: "shop" }, true)}><Icon n="shop" size={18} /> {T("Buy or lease planes", "Flugzeuge kaufen oder leasen")}</Btn>}>
+      foot={<Btn kind="main" wide tut="8" onClick={() => openSheet({ k: "shop" }, true)}><Icon n="shop" size={18} /> {T("Buy or lease planes", "Flugzeuge kaufen oder leasen")}</Btn>}>
       {worn.length ? <>
         <Btn disabled={!canPay(g, me, wornCost)} onClick={() => {
           let n = 0;
@@ -286,11 +308,12 @@ function FleetSheet() {
         return (
           <button type="button" class="row" onClick={() => openSheet({ k: "plane", id: p.id }, true)}>
             <PlaneArt t={t} size={44} color={me.color} />
-            <span class="row-main"><b>{t.name} <small>{T("no.", "Nr.")} {p.id}</small></b><small class={st[1]}>{st[0]} · {Math.round(planeAge(g, p))} {T("years", "Jahre")}{p.own ? "" : " · " + T("leased", "geleast")}</small></span>
+            <span class="row-main"><b>{t.name} <small>{T("no.", "Nr.")} {p.id}</small></b><small class={st[1]}>{st[0]} · {Math.round(planeAge(g, p))} {T("years", "Jahre")}{p.own ? "" : " · " + T("leased", "geleast")}</small>{net(p)}</span>
             <span class="row-side"><Bar v={p.cond} /><small>{T("condition", "Zustand")}</small></span>
           </button>
         );
       })}
+      {me.planes.some((p) => p.jobs.length) ? <Note>{T("The amount on each plane is what it brought last week after its crews, its lease and its share of the office.", "Der Betrag bei jedem Flugzeug ist, was es letzte Woche nach Crews, Leasing und Büroanteil gebracht hat.")}</Note> : null}
       <H>{T("Maintenance", "Wartung")}</H>
       <Seg value={me.maint} onChange={(v) => { me.maint = v as 0 | 1 | 2; emit(); }} options={[[0, T("Thrifty", "Sparsam")], [1, T("Standard", "Normal")], [2, T("Thorough", "Gründlich")]]} />
       <Note>{[T("Thrifty: cheaper, but planes wear out faster and break down more often. Guests notice.", "Sparsam: billiger, aber die Flugzeuge altern schneller und haben mehr Pannen. Die Gäste merken es."), T("Standard: what the maker's handbook asks for.", "Normal: was das Handbuch des Herstellers verlangt."), T("Thorough: dearer, planes stay in good condition and your name gains.", "Gründlich: teurer, die Flugzeuge bleiben gut in Schuss, und dein Ruf gewinnt.")][me.maint]}</Note>
@@ -350,6 +373,7 @@ function PlaneSheet({ id }: { id: number }) {
         <Stat label={T("Hours a week", "Stunden pro Woche")} value={`${Math.round(used)} / ${tot}`} sub={<Bar v={used / tot} tone="" />} />
       </div>
       {age > 20 ? <Note tone="warn">{T("An old plane: upkeep grows every year, and guests prefer newer cabins.", "Ein altes Flugzeug: Der Unterhalt wächst jedes Jahr, und die Gäste mögen neuere Kabinen lieber.")}</Note> : null}
+      {(() => { const n = p.jobs.length ? planeNet(g, me, p) : null; return n === null ? null : <Note tone={n >= 0 ? "good" : "bad"}>{n >= 0 ? T(`Last week it brought ${moneySigned(n)} after its crews${p.own ? "" : ", its lease"} and its share of the office.`, `Letzte Woche brachte es ${moneySigned(n)} nach Crews${p.own ? "" : ", Leasing"} und Büroanteil.`) : T(`Last week it lost ${money(-n)} after its crews${p.own ? "" : ", its lease"} and its share of the office. A better route, other fares${p.own ? "" : " or giving it back"} would help.`, `Letzte Woche verlor es ${money(-n)} nach Crews${p.own ? "" : ", Leasing"} und Büroanteil. Eine bessere Strecke, andere Preise${p.own ? "" : " oder die Rückgabe"} würden helfen.`)}</Note>; })()}
       <H>{T("Its routes", "Seine Strecken")}</H>
       {p.jobs.map((j) => { const r = routeOf(me, j.r); return r ? (
         <div class="row static">
@@ -386,16 +410,28 @@ function PlaneSheet({ id }: { id: number }) {
 }
 
 // ---------- Shop ----------
-let ideaKey = "", ideaVal: ReturnType<typeof bestRouteFor> = null;
-/** The best new route for a plane type (worked out once a month, not at every repaint). */
-function plannersIdea(g: Game, me: Airline, t: PlaneType) {
-  const key = `${g.seed}|${t.id}|${Math.floor(g.week / 4)}|${me.routes.length}|${me.bases.length}`;
-  if (key !== ideaKey) {
-    ideaKey = key;
-    ideaVal = bestRouteFor(g, me, t);
-  }
-  return ideaVal;
+let shopKey = "", shopVal: Idea[] = [];
+/** The planners' idea for every type on sale (worked out once a month, or when the fleet or the network changes). */
+function shopIdeas(g: Game, me: Airline): Idea[] {
+  const key = `${g.seed}|${Math.floor(g.week / 4)}|${me.routes.length}|${me.bases.length}|${me.planes.length}`;
+  if (key !== shopKey) { shopKey = key; shopVal = typeIdeas(g, me); }
+  return shopVal;
 }
+let usedKey = "", usedVal = new Map<number, Idea | null>();
+function usedIdeas(g: Game, me: Airline): Map<number, Idea | null> {
+  const key = `${g.seed}|${Math.floor(g.week / 4)}|${me.routes.length}|${me.bases.length}|${me.planes.length}|${g.used.map((u) => u.id).join()}`;
+  if (key !== usedKey) { usedKey = key; usedVal = new Map(g.used.map((u) => [u.id, usedIdea(g, me, u)])); }
+  return usedVal;
+}
+/** The best type to add, by what it would bring after a lease (as the guide and the advice say). */
+function bestOf(g: Game, ideas: Idea[]): string {
+  let best = "", top = 0;
+  for (const i of ideas) { const sc = i.leased - 0.25 * leaseRate(g, i.t); if (sc > top) { top = sc; best = i.t.id; } }
+  return best;
+}
+const ideaLine = (i: Idea | null | undefined, v: number) => i
+  ? v > 0 ? <small class="good">≈ {moneySigned(v)}/{T("wk", "Wo.")} · {cityName(i.a)} – {cityName(i.b)}</small> : <small class="bad">{T("Would lose money on any route", "Verlöre überall Geld")}</small>
+  : <small class="warn">{T("No route from your bases", "Keine Strecke ab deinen Basen")}</small>;
 function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
   const g = g0(), me = player(g), year = yearOf(g.week);
   const [lay, setLay] = useState<Layout | null>(null);
@@ -406,13 +442,22 @@ function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
     const price = newPrice(g, t), isNew = year - t.from < 1;
     const s = seatsOf(t, l);
     const done = (what: string) => { sfx("plane_buy"); setLay(null); toast(what, "good"); closeSheet(); };
-    const idea = plannersIdea(g, me, t);
+    const idea = shopIdeas(g, me).find((i) => i.t.id === t.id) ?? null;
+    // Before an order the planners think loses money, they say so once more.
+    const careful = (how: "buy" | "lease", run: () => void) => {
+      const v = idea ? (how === "buy" ? idea.owned : idea.leased) : null;
+      if (v !== null && v >= 0) { run(); return; }
+      overlay({ k: "confirm", text: v === null
+        ? T(`Your planners find no new route from your bases for a ${t.name}. ${how === "buy" ? "Buy" : "Lease"} it anyway?`, `Deine Planer finden ab deinen Basen keine neue Strecke für eine ${t.name}. Trotzdem ${how === "buy" ? "kaufen" : "leasen"}?`)
+        : T(`Your planners think a ${t.name} would lose about ${money(-v)} a week even on its best route (${cityName(idea!.a)} – ${cityName(idea!.b)}), after its crews, its share of the office${how === "lease" ? " and its lease" : ""}. ${how === "buy" ? "Buy" : "Lease"} it anyway?`, `Deine Planer rechnen damit, dass eine ${t.name} selbst auf ihrer besten Strecke (${cityName(idea!.a)} – ${cityName(idea!.b)}) etwa ${money(-v)} pro Woche verliert, nach Crews, Büroanteil${how === "lease" ? " und Leasing" : ""}. Trotzdem ${how === "buy" ? "kaufen" : "leasen"}?`),
+        yes: how === "buy" ? T("Buy anyway", "Trotzdem kaufen") : T("Lease anyway", "Trotzdem leasen"), run });
+    };
     const onOrder = me.planes.filter((p) => p.own && p.ready > g.week).length;
     return (
       <Frame title={t.name} sub={`${t.maker} · ${KIND(t.kind)} · ${T("since", "seit")} ${t.from}`}
         foot={<>
-          <Btn wide onClick={() => { const r = orderPlane(g, me, t.id, "lease", l); act(r, () => done(T("Leased. It arrives in 4 weeks.", "Geleast. Es kommt in 4 Wochen."))); }}>{T("Lease", "Leasen")}<small>{money(leaseRate(g, t))}/{T("week", "Woche")}</small></Btn>
-          <Btn kind="main" wide onClick={() => { const r = orderPlane(g, me, t.id, "buy", l); act(r, () => done(T(`Ordered. It arrives in ${deliveryWeeks(g, t)} weeks.`, `Bestellt. Es kommt in ${deliveryWeeks(g, t)} Wochen.`))); }}>{T("Buy", "Kaufen")}<small>{money(price)}</small></Btn>
+          <Btn wide tut="10" onClick={() => careful("lease", () => { const r = orderPlane(g, me, t.id, "lease", l); act(r, () => done(T("Leased. It arrives in 4 weeks.", "Geleast. Es kommt in 4 Wochen."))); })}>{T("Lease", "Leasen")}<small>{money(leaseRate(g, t))}/{T("week", "Woche")}</small></Btn>
+          <Btn kind="main" wide tut="10" onClick={() => careful("buy", () => { const r = orderPlane(g, me, t.id, "buy", l); act(r, () => done(T(`Ordered. It arrives in ${deliveryWeeks(g, t)} weeks.`, `Bestellt. Es kommt in ${deliveryWeeks(g, t)} Wochen.`))); })}>{T("Buy", "Kaufen")}<small>{money(price)}</small></Btn>
           {buildsFreighter(t) ? <Btn wide onClick={() => { const extra = freighterPrice(g, t) - newPrice(g, t); if (!canPay(g, me, freighterPrice(g, t))) { act({ ok: false, why: "money" }); return; } const r = orderPlane(g, me, t.id, "buy", { b: 0, f: 0 }); act(r, () => { if (r.ok && r.plane) { r.plane.fr = true; me.cash -= extra; } done(T(`Freighter ordered. It arrives in ${deliveryWeeks(g, t)} weeks.`, `Frachter bestellt. Er kommt in ${deliveryWeeks(g, t)} Wochen.`)); }); }}>{T("Buy as a freighter", "Als Frachter kaufen")}<small>{money(freighterPrice(g, t))} · {num(tonnesOf(t))} t</small></Btn> : null}
         </>}>
         <div class="plane-hero"><PlaneArt t={t} size={130} color={me.color} /><p class="blurb">{getLang() === "de" ? t.de : t.en}</p></div>
@@ -424,7 +469,7 @@ function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
           <Stat label={T("Needs at least", "Braucht mindestens")} value={AIRPORT(Math.max(1, t.size - 1))} />
           <Stat label={T("Delivery", "Lieferung")} value={T(`${deliveryWeeks(g, t)} weeks`, `${deliveryWeeks(g, t)} Wochen`)} />
         </div>
-        {idea ? <Note tone={idea.profit - leaseRate(g, t) > 0 ? "good" : "warn"}>{T(`Your planners' best idea for it: ${routeName(idea)}. About ${moneySigned(idea.profit)} a week before the plane's own cost, ${moneySigned(idea.profit - leaseRate(g, t))} after a lease.`, `Die beste Idee deiner Planer dafür: ${routeName(idea)}. Etwa ${moneySigned(idea.profit)} pro Woche vor den Kosten des Flugzeugs, ${moneySigned(idea.profit - leaseRate(g, t))} nach dem Leasing.`)}</Note> : <Note tone="warn">{T("Your planners find no new route from your bases that this plane could fly.", "Deine Planer finden von deinen Basen aus keine neue Strecke, die dieses Flugzeug fliegen könnte.")}</Note>}
+        {idea ? <Note tone={idea.leased > 0 ? "good" : idea.owned > 0 ? "warn" : "bad"}>{T(`Your planners' best idea for it: ${routeName(idea)}. After its crews and its share of the office it would bring about ${moneySigned(idea.owned)} a week bought, ${moneySigned(idea.leased)} leased.`, `Die beste Idee deiner Planer dafür: ${routeName(idea)}. Nach Crews und Büroanteil brächte es gekauft etwa ${moneySigned(idea.owned)} pro Woche, geleast ${moneySigned(idea.leased)}.`)}{idea.owned > 0 ? T(` Bought, it pays for itself in about ${Math.max(1, Math.round(price / (idea.owned * 52)))} years.`, ` Gekauft hat es sich in etwa ${Math.max(1, Math.round(price / (idea.owned * 52)))} Jahren bezahlt.`) : ""}</Note> : <Note tone="warn">{T("Your planners find no new route from your bases that this plane could fly.", "Deine Planer finden von deinen Basen aus keine neue Strecke, die dieses Flugzeug fliegen könnte.")}</Note>}
         {!canLease(me) ? <Note>{T("Leasing: the lessors hand you as many planes as you own, plus one. Buy a plane to lease another.", "Leasing: Die Leasingfirmen geben dir so viele Flugzeuge, wie du besitzt, plus eines. Kaufe eines, um ein weiteres zu leasen.")}</Note> : null}
         {onOrder >= orderSlots(g, me) ? <Note>{T(`Buying: ${onOrder} of ${orderSlots(g, me)} places in the maker's queue are taken. Wait for a delivery (every six planes in service bring one more place).`, `Kaufen: ${onOrder} von ${orderSlots(g, me)} Plätzen in der Warteschlange des Herstellers sind belegt. Warte auf eine Lieferung (je sechs Flugzeuge im Dienst bringen einen Platz mehr).`)}</Note> : null}
         {isNew ? <Note tone="good">{T("Brand new: the first buyers get 12% off, but wait longer.", "Brandneu: Die ersten Käufer bekommen 12% Rabatt, warten aber länger.")}</Note> : null}
@@ -436,13 +481,17 @@ function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
     );
   }
   const list = onSale(year).sort((a, b) => listPrice(a, year) - listPrice(b, year));
+  const ideas = cur === "new" ? shopIdeas(g, me) : [];
+  const pick = bestOf(g, ideas);
+  const usedI = cur === "used" ? usedIdeas(g, me) : null;
   return (
     <Frame title={T("Aircraft shop", "Flugzeug-Shop")} sub={T(`You have ${money(me.cash)}`, `Du hast ${money(me.cash)}`)} icon="shop">
       <Seg value={cur} onChange={(v) => { S.ui.sheet = { k: "shop", tab: v }; emit(); }} options={[["new", T("New", "Neu")], ["used", T(`Used (${g.used.length})`, `Gebraucht (${g.used.length})`)]]} />
+      {cur === "new" ? <Note>{T("Under each plane: what your planners think it would bring a week on its best new route, leased, after its crews and its share of the office.", "Unter jedem Flugzeug: was es nach Meinung deiner Planer geleast auf seiner besten neuen Strecke pro Woche brächte, nach Crews und Büroanteil.")}</Note> : null}
       {cur === "new" ? list.map((t) => (
-        <button type="button" class="row" onClick={() => { setLay(null); openSheet({ k: "shop", tab: "new", type: t.id }, true); }}>
+        <button type="button" class={`row ${t.id === pick ? "pick" : ""}`} data-tut={t.id === pick ? "9" : undefined} onClick={() => { setLay(null); openSheet({ k: "shop", tab: "new", type: t.id }, true); }}>
           <PlaneArt t={t} size={48} color={me.color} />
-          <span class="row-main"><b>{t.name}{year - t.from < 1 ? <em class="tag">{T("new", "neu")}</em> : null}</b><small>{t.seats} {T("seats", "Sitze")} · {km(t.range)} · {KIND(t.kind)}</small></span>
+          <span class="row-main"><b>{t.name}{year - t.from < 1 ? <em class="tag">{T("new", "neu")}</em> : null}{t.id === pick ? <em class="tag good">{T("best pick", "beste Wahl")}</em> : null}</b><small>{t.seats} {T("seats", "Sitze")} · {km(t.range)} · {KIND(t.kind)}</small>{ideaLine(ideas.find((i) => i.t.id === t.id), ideas.find((i) => i.t.id === t.id)?.leased ?? 0)}</span>
           <span class="row-side num">{money(newPrice(g, t))}<small>{money(leaseRate(g, t))}/{T("wk", "Wo.")}</small></span>
         </button>
       )) : null}
@@ -451,7 +500,7 @@ function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
         return (
           <div class="row static">
             <PlaneArt t={t} size={48} color={me.color} />
-            <span class="row-main"><b>{t.name}</b><small>{Math.round((g.week - u.born) / 52)} {T("years", "Jahre")} · {t.seats} {T("seats", "Sitze")} · {km(t.range)}</small><Bar v={u.cond} /></span>
+            <span class="row-main"><b>{t.name}</b><small>{Math.round((g.week - u.born) / 52)} {T("years", "Jahre")} · {t.seats} {T("seats", "Sitze")} · {km(t.range)}</small>{ideaLine(usedI?.get(u.id), usedI?.get(u.id)?.owned ?? 0)}<Bar v={u.cond} /></span>
             <span class="row-side"><Btn small kind="main" onClick={() => act(buyUsed(g, me, u.id), () => { sfx("plane_buy"); toast(T("Bought. It arrives in 2 weeks.", "Gekauft. Es kommt in 2 Wochen."), "good"); })}>{money(u.price)}</Btn></span>
           </div>
         );
@@ -641,15 +690,60 @@ function NewsSheet() {
     </Frame>
   );
 }
+let planKey = "", planVal: Tip[] = [], deepKey = "", deepVal: Tip[] = [];
+/** The advice, the quick part once a week and the planners' part once a month (or when the fleet or the network changes). */
+function planTips(g: Game): Tip[] {
+  const me = player(g);
+  const k1 = `${g.seed}|${g.week}|${me.routes.length}|${me.planes.length}|${Math.round(me.cash / 10000)}`;
+  if (k1 !== planKey) { planKey = k1; planVal = advise(g, false); }
+  const k2 = `${g.seed}|${Math.floor(g.week / 4)}|${me.routes.length}|${me.planes.length}|${me.planes.filter((p) => p.ready <= g.week).length}`;
+  if (k2 !== deepKey) { deepKey = k2; deepVal = extraTips(g, planVal); }
+  return [...planVal, ...deepVal];
+}
+function TipBox({ g, t }: { g: Game; t: Tip }) {
+  let action: [string, () => void] | null = null;
+  switch (t.k) {
+    case "lease": case "idle": action = [T("Show the plane", "Flugzeug zeigen"), () => openSheet({ k: "plane", id: t.plane }, true)]; break;
+    case "loss": action = [T("Show the route", "Strecke zeigen"), () => openSheet({ k: "route", id: t.route }, true)]; break;
+    case "worn": action = [T("To the fleet", "Zur Flotte"), () => openSheet({ k: "fleet" }, true)]; break;
+    case "office": action = [T("To the shop", "Zum Shop"), () => openSheet({ k: "shop" }, true)]; break;
+    case "fares": action = [T("Set them on every route", "Auf allen Strecken setzen"), () => { allFares(g); sfx("cash", 0.5); planKey = deepKey = ""; toast(T("Your planners set the fares on every route.", "Deine Planer haben die Preise auf allen Strecken gesetzt."), "good"); }]; break;
+    case "grow": action = [T(`See the ${t.pick.t.name}`, `Zur ${t.pick.t.name}`), () => openSheet({ k: "shop", tab: "new", type: t.pick.t.id }, true)]; break;
+  }
+  return <div class={`tip ${tipTone(t)}`}><p>{tipText(g, t)}</p>{action ? <Btn small onClick={action[1]}>{action[0]}</Btn> : null}</div>;
+}
 function GoalsSheet() {
   const g = g0(), me = player(g);
-  const done = GOALS.filter((x) => g.flags[x.id]), open = GOALS.filter((x) => !g.flags[x.id]);
+  const list = goalsOf(g);
+  const done = list.filter((x) => g.flags[x.id]), open = list.filter((x) => !g.flags[x.id]);
   const ach = ACHIEVEMENTS.filter((a) => g.flags["a:" + a.id]).length;
+  const tips = planTips(g);
+  const led = ledger(g, me);
+  const flown = me.p52.length > 0;
+  const small = Math.max(50, Math.abs(led.routes) * 0.01);
+  const line = (label: string, v: number, show = true) => (show && Math.abs(v) >= small ? <div><span>{label}</span><b class={`num ${v < 0 ? "bad" : ""}`}>{moneySigned(Math.round(v))}</b></div> : null);
   return (
-    <Frame title={T("Milestones", "Meilensteine")} sub={T(`${done.length} of ${GOALS.length} reached`, `${done.length} von ${GOALS.length} erreicht`)} icon="goals">
+    <Frame title={T("Plan", "Plan")} sub={g.mode === "daily" ? T("What pays and what does not", "Was sich lohnt und was nicht") : T(`${done.length} of ${list.length} milestones`, `${done.length} von ${list.length} Meilensteinen`)} icon="goals">
+      <H>{T("Advice", "Rat")}</H>
+      {tips.length ? tips.map((t) => <TipBox g={g} t={t} />) : <Note tone="good">{me.routes.length ? T("Nothing to fix right now: your planners have no worries.", "Im Moment gibt es nichts zu beheben: Deine Planer sind zufrieden.") : T("Open a first route: tap your home airport on the map, then “New route from here”.", "Eröffne eine erste Strecke: Tippe auf der Karte auf deinen Heimatflughafen, dann auf „Neue Strecke ab hier“.")}</Note>}
+      {flown ? <>
+        <H>{T("Last week in short", "Letzte Woche kurz")}</H>
+        <div class="formula">
+          {line(T("Your routes brought", "Deine Strecken brachten"), led.routes)}
+          {line(T("Crews on the ground", "Crews am Boden"), -led.ground)}
+          {line(T("Leases", "Leasing"), -led.lease)}
+          {line(T("Office", "Büro"), -led.office)}
+          {line(T("Desks at the airports", "Schalter an den Flughäfen"), -led.desks)}
+          {line(T("Interest", "Zinsen"), -led.interest)}
+          {line(T("New routes, workshops, freight, charters, events", "Neue Strecken, Werft, Fracht, Charter, Ereignisse"), led.rest)}
+          <div class="sum"><span>= {T("Result of the week", "Ergebnis der Woche")}</span><b class={`num ${led.net < 0 ? "bad" : "good"}`}>{moneySigned(led.net)}</b></div>
+        </div>
+        <Note>{T("A route's profit already counts its fuel, upkeep, fees, service and flying crews. Crews on the ground, the office and the desks cost the same whether you fly a little or a lot: the more good routes share them, the more the airline earns.", "Der Gewinn einer Strecke zählt Treibstoff, Unterhalt, Gebühren, Service und fliegende Crews schon mit. Crews am Boden, Büro und Schalter kosten gleich viel, ob du wenig oder viel fliegst: Je mehr gute Strecken sie sich teilen, desto mehr verdient die Airline.")}</Note>
+      </> : null}
       {g.mode === "daily" ? <Note>{T("The daily challenge has no milestones: only the company value after ten years counts.", "Die Tagesaufgabe hat keine Meilensteine: Es zählt nur der Firmenwert nach zehn Jahren.")}</Note> : null}
-      {g.mode !== "daily" ? open.slice(0, 6).map((x) => (
-        <div class="goal"><div><b>{getLang() === "de" ? x.de : x.en}</b><small>{x.cash && g.mode === "career" ? T("Reward: a bonus from the board", "Belohnung: ein Bonus vom Verwaltungsrat") : x.rep ? T("Reward: a better name", "Belohnung: ein besserer Ruf") : ""}</small></div><Bar v={x.test(g, me)} tone="" /></div>
+      {g.mode !== "daily" && open.length ? <H>{T("Next milestones", "Nächste Meilensteine")}</H> : null}
+      {g.mode !== "daily" ? open.slice(0, 5).map((x) => (
+        <div class="goal"><div><b>{getLang() === "de" ? x.de : x.en}</b><small>{bonusOf(g, x) ? T(`Reward: ${money(bonusOf(g, x))} from the board`, `Belohnung: ${money(bonusOf(g, x))} vom Verwaltungsrat`) : x.rep ? T("Reward: a better name", "Belohnung: ein besserer Ruf") : ""}</small></div><Bar v={x.test(g, me)} tone="" /></div>
       )) : null}
       {done.length ? <H>{T("Reached", "Erreicht")}</H> : null}
       {done.map((x) => <div class="goal done"><Icon n="good" size={18} /><div><b>{getLang() === "de" ? x.de : x.en}</b><small>{dateOf(g.flags[x.id])}</small></div></div>)}
@@ -661,7 +755,7 @@ function MoreSheet() {
   const g = g0();
   const items: [Sheet, string, string, string][] = [
     [{ k: "news" }, "news", T("News", "Nachrichten"), g.news.length ? (getLang() === "de" ? g.news[g.news.length - 1].de : g.news[g.news.length - 1].en) : ""],
-    [{ k: "goals" }, "goals", T("Milestones", "Meilensteine"), T("What to aim for next", "Wonach du als Nächstes streben kannst")],
+    [{ k: "goals" }, "goals", T("Plan and milestones", "Plan und Meilensteine"), T("What pays, what does not, and what to aim for next", "Was sich lohnt, was nicht, und was als Nächstes kommt")],
     [{ k: "shop" }, "shop", T("Aircraft shop", "Flugzeug-Shop"), T("New, leased and used planes", "Neue, geleaste und gebrauchte Flugzeuge")],
     [{ k: "charter" }, "money", T("Charter offers", "Charterangebote"), T(`${(g.ch ?? []).filter((c) => !c.plane).length} open`, `${(g.ch ?? []).filter((c) => !c.plane).length} offen`)],
     [{ k: "auto" }, "settings", T("Automation", "Automatik"), autoOpen(g) ? T("Tools and managers that do the routine work", "Werkzeuge und eine Leitung für die Routinearbeit") : T(`Opens at ${AUTO_FROM} planes`, `Öffnet ab ${AUTO_FROM} Flugzeugen`)],

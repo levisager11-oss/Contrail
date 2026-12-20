@@ -228,6 +228,8 @@ export interface Game {
   diff: Difficulty;
   /** Rules the game was started with: 2 for hard careers from version 1.4 on (the tighter market), none before */
   rules?: number;
+  /** Careers and sandboxes started with version 2.0 or later: the guided first years (early milestones, bargains that pay). None before, and never in the daily challenge. */
+  gen?: number;
   opt: Options;
   /** Daily challenge: the date it belongs to */
   day: string;
@@ -250,7 +252,7 @@ export interface Game {
   era: number;
   over: null | { why: "end" | "bankrupt" | "takeover"; w: number };
   /** Things the interface should show once: era change, year end, delivery… */
-  fx: { t: string; d?: any }[];
+  fx: { t: string; d?: any; v?: number }[];
   tutorial: number;
   /** Best value sent as a score so far */
   best: number;

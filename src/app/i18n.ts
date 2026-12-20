@@ -41,7 +41,7 @@ export function money(v: number, digits = -1): string {
     num = dec(a / 1e3, 0);
     unit = lang === "de" ? " Tsd." : "k";
   } else {
-    num = Math.round(a).toLocaleString(lang === "de" ? "de-CH" : "en-US");
+    num = Math.round(a).toLocaleString(lang === "de" ? "de-DE" : "en-US");
     unit = "";
   }
   const sign = neg ? "−" : "";
@@ -55,9 +55,9 @@ export function num(v: number): string {
   if (a >= 1e9) return dec(v / 1e9, 2) + (lang === "de" ? " Mrd." : "B");
   if (a >= 1e6) return dec(v / 1e6, a >= 1e7 ? 1 : 2) + (lang === "de" ? " Mio." : "M");
   if (a >= 10_000) return dec(v / 1e3, 0) + (lang === "de" ? " Tsd." : "k");
-  return Math.round(v).toLocaleString(lang === "de" ? "de-CH" : "en-US");
+  return Math.round(v).toLocaleString(lang === "de" ? "de-DE" : "en-US");
 }
-export const int = (v: number) => Math.round(v).toLocaleString(lang === "de" ? "de-CH" : "en-US");
+export const int = (v: number) => Math.round(v).toLocaleString(lang === "de" ? "de-DE" : "en-US");
 export const pct = (v: number, d = 0) => dec(v * 100, d) + (lang === "de" ? " %" : "%");
 export const km = (v: number) => int(v) + " km";
 
