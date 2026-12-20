@@ -290,7 +290,7 @@ function FleetSheet() {
   const worn = tired.slice(0, Math.max(1, Math.ceil(me.planes.length / 6)));
   const wornCost = worn.reduce((s, p) => s + overhaulCost(g, p), 0);
   // What each plane brought last week, after its own costs.
-  const net = (p: Plane) => { const n = p.jobs.length ? planeNet(g, me, p) : null; return n === null ? "" : <> · <b class={n >= 0 ? "good" : "bad"}>{moneySigned(n)}/{T("wk", "Wo.")}</b></>; };
+  const net = (p: Plane) => { const n = p.jobs.length ? planeNet(g, me, p) : null; return n === null ? null : <small class={n >= 0 ? "good" : "bad"}>{moneySigned(n)} {T("a week", "pro Woche")}</small>; };
   return (
     <Frame title={T("Fleet", "Flotte")} sub={T(`${me.planes.length} planes · ${int(seats)} seats`, `${me.planes.length} Flugzeuge · ${int(seats)} Sitze`)} icon="plane"
       foot={<Btn kind="main" wide tut="8" onClick={() => openSheet({ k: "shop" }, true)}><Icon n="shop" size={18} /> {T("Buy or lease planes", "Flugzeuge kaufen oder leasen")}</Btn>}>
@@ -308,7 +308,7 @@ function FleetSheet() {
         return (
           <button type="button" class="row" onClick={() => openSheet({ k: "plane", id: p.id }, true)}>
             <PlaneArt t={t} size={44} color={me.color} />
-            <span class="row-main"><b>{t.name} <small>{T("no.", "Nr.")} {p.id}</small></b><small class={st[1]}>{st[0]} · {Math.round(planeAge(g, p))} {T("years", "Jahre")}{p.own ? "" : " · " + T("leased", "geleast")}{net(p)}</small></span>
+            <span class="row-main"><b>{t.name} <small>{T("no.", "Nr.")} {p.id}</small></b><small class={st[1]}>{st[0]} · {Math.round(planeAge(g, p))} {T("years", "Jahre")}{p.own ? "" : " · " + T("leased", "geleast")}</small>{net(p)}</span>
             <span class="row-side"><Bar v={p.cond} /><small>{T("condition", "Zustand")}</small></span>
           </button>
         );
@@ -430,7 +430,7 @@ function bestOf(g: Game, ideas: Idea[]): string {
   return best;
 }
 const ideaLine = (i: Idea | null | undefined, v: number) => i
-  ? v > 0 ? <small class="good">≈ {moneySigned(v)}/{T("wk", "Wo.")} · {cityName(i.a)} – {cityName(i.b)}</small> : <small class="bad">{T("Would lose money on every route from your bases", "Verlöre auf jeder Strecke ab deinen Basen Geld")}</small>
+  ? v > 0 ? <small class="good">≈ {moneySigned(v)}/{T("wk", "Wo.")} · {cityName(i.a)} – {cityName(i.b)}</small> : <small class="bad">{T("Would lose money on any route", "Verlöre überall Geld")}</small>
   : <small class="warn">{T("No route from your bases", "Keine Strecke ab deinen Basen")}</small>;
 function ShopSheet({ tab, type }: { tab?: "new" | "used"; type?: string }) {
   const g = g0(), me = player(g), year = yearOf(g.week);
@@ -735,7 +735,7 @@ function GoalsSheet() {
           {line(T("Office", "Büro"), -led.office)}
           {line(T("Desks at the airports", "Schalter an den Flughäfen"), -led.desks)}
           {line(T("Interest", "Zinsen"), -led.interest)}
-          {line(T("Workshops, freight, charters, events", "Werft, Fracht, Charter, Ereignisse"), led.rest)}
+          {line(T("New routes, workshops, freight, charters, events", "Neue Strecken, Werft, Fracht, Charter, Ereignisse"), led.rest)}
           <div class="sum"><span>= {T("Result of the week", "Ergebnis der Woche")}</span><b class={`num ${led.net < 0 ? "bad" : "good"}`}>{moneySigned(led.net)}</b></div>
         </div>
         <Note>{T("A route's profit already counts its fuel, upkeep, fees, service and flying crews. Crews on the ground, the office and the desks cost the same whether you fly a little or a lot: the more good routes share them, the more the airline earns.", "Der Gewinn einer Strecke zählt Treibstoff, Unterhalt, Gebühren, Service und fliegende Crews schon mit. Crews am Boden, Büro und Schalter kosten gleich viel, ob du wenig oder viel fliegst: Je mehr gute Strecken sie sich teilen, desto mehr verdient die Airline.")}</Note>

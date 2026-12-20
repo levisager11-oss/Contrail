@@ -385,7 +385,12 @@ export function tipText(g: Game, t: Tip): string {
         default: return T(`${r} loses ${x} a week: at this distance the plane costs more to fly than the tickets bring. Another type of plane or another route would do better.`, `${r} verliert ${x} pro Woche: Auf dieser Distanz kostet das Flugzeug mehr, als die Tickets bringen. Ein anderer Flugzeugtyp oder eine andere Strecke wäre besser.`);
       }
     }
-    case "idle": return T(`${planeLabel(g, t.plane)} stands idle, and its crews are paid all the same. Give it a route or a charter, or sell it.`, `${planeLabel(g, t.plane)} steht herum, und die Crews werden trotzdem bezahlt. Gib ihm eine Strecke oder einen Charter, oder verkaufe es.`);
+    case "idle": {
+      const p = planeOf(me, t.plane), leased = !!p && !p.own;
+      return leased
+        ? T(`${planeLabel(g, t.plane)} stands idle, and its lease and crews are paid all the same. Give it a route or a charter, or give it back.`, `${planeLabel(g, t.plane)} steht herum, und Leasing und Crews werden trotzdem bezahlt. Gib ihm eine Strecke oder einen Charter, oder gib es zurück.`)
+        : T(`${planeLabel(g, t.plane)} stands idle, and its crews are paid all the same. Give it a route or a charter, or sell it.`, `${planeLabel(g, t.plane)} steht herum, und die Crews werden trotzdem bezahlt. Gib ihm eine Strecke oder einen Charter, oder verkaufe es.`);
+    }
     case "worn": return T(`${t.n} ${t.n === 1 ? "plane is" : "planes are"} below 45% condition: they break down more often and cost more upkeep. Send them to the workshop under Fleet.`, `${t.n} ${t.n === 1 ? "Flugzeug ist" : "Flugzeuge sind"} unter 45% Zustand: Sie haben öfter Pannen und kosten mehr Unterhalt. Schick sie unter Flotte in die Werft.`);
     case "office": return T(`Your routes bring ${moneySigned(t.routes)} a week, but crews on the ground, the office and the desks at the airports cost ${money(t.fixed)} whatever you fly. More planes on good routes share those costs: that is how an airline starts to earn.`, `Deine Strecken bringen ${moneySigned(t.routes)} pro Woche, aber Crews am Boden, das Büro und die Schalter an den Flughäfen kosten ${money(t.fixed)}, egal wie viel du fliegst. Mehr Flugzeuge auf guten Strecken teilen sich diese Kosten: So beginnt eine Airline zu verdienen.`);
     case "fares": return T(`Your planners' fares would bring about ${moneySigned(t.gain)} more a week. Demand grows every year, so fares that were right last year may be too low now.`, `Die Preise deiner Planer brächten etwa ${moneySigned(t.gain)} mehr pro Woche. Die Nachfrage wächst jedes Jahr, darum sind letztjährige Preise heute vielleicht zu tief.`);

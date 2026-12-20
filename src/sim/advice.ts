@@ -66,7 +66,7 @@ export interface Ledger {
   /** Desks at the airports the airline serves, and further bases */
   desks: number;
   interest: number;
-  /** Workshops, repairs, freight, charters, events: what is left to make the sum */
+  /** New routes, workshops, repairs, freight, charters, events: what is left to make the sum */
   rest: number;
   net: number;
 }
@@ -212,7 +212,9 @@ export function advise(g: Game, deep = true): Tip[] {
     .sort((a, b) => (a.last.rev - a.last.cost) - (b.last.rev - b.last.cost));
   for (const r of losing.slice(0, 2)) out.push({ k: "loss", route: r.id, profit: r.last.rev - r.last.cost, why: lossWhy(g, al, r) });
   const charter = new Set((g.ch ?? []).filter((c) => c.plane && c.to > g.week).map((c) => c.plane));
-  for (const p of al.planes) if (p.ready <= g.week && !p.jobs.length && !p.rep && !charter.has(p.id) && p.down <= g.week) { out.push({ k: "idle", plane: p.id }); break; }
+  // The idle plane that costs the most on the ground.
+  const idle = al.planes.filter((p) => p.ready <= g.week && !p.jobs.length && !p.rep && !charter.has(p.id) && p.down <= g.week).sort((a, b) => groundCost(g, al, b) - groundCost(g, al, a));
+  if (idle.length) out.push({ k: "idle", plane: idle[0].id });
   const worn = al.planes.filter((p) => p.ready <= g.week && p.down <= g.week && p.cond < 0.45).length;
   if (worn) out.push({ k: "worn", n: worn });
   const led = ledger(g, al);
