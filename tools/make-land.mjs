@@ -1,4 +1,4 @@
-// Makes src/data/land.json from Natural Earth (world-atlas): simplified coast rings and country
+// Makes public/land.json from Natural Earth (world-atlas): simplified coast rings and country
 // borders, as flat arrays of lon,lat in hundredths of a degree. Run with `npm run land`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { feature, mesh } from "topojson-client";
@@ -46,6 +46,6 @@ for (const f of geo.features ?? [geo]) {
 const b = mesh(countries, countries.objects.countries, (a, c) => a !== c);
 const borders = b.coordinates.map((line) => simplify(line, 0.15).flatMap(([x, y]) => [Math.round(x * 100), Math.round(y * 100)]));
 const out = { rings, borders };
-writeFileSync("src/data/land.json", JSON.stringify(out));
+writeFileSync("public/land.json", JSON.stringify(out));
 const n = rings.reduce((s, r) => s + r.length / 2, 0);
 console.log(`rings ${rings.length}, points ${n}, borders ${borders.length}, bytes ${JSON.stringify(out).length}`);

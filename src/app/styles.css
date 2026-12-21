@@ -38,7 +38,8 @@ small { font-size: 0.82em; color: var(--ink2); }
 .top-speed { display: flex; gap: 4px; align-items: center; }
 .top-speed button, .top-alert { width: 42px; height: 42px; display: grid; place-items: center; border-radius: var(--btn-radius); border: var(--btn-border); background: var(--btn2-bg); color: var(--btn2-ink); }
 .top-speed .play.on { background: var(--btn-bg); color: var(--btn-ink); }
-.top-speed .play:not(.on) { animation: breathe 1.6s ease-in-out infinite; }
+/* Paused: the play button breathes for a few seconds, then rests (a still screen costs no battery). */
+.top-speed .play:not(.on) { animation: breathe 1.6s ease-in-out 8; }
 .top-alert { background: var(--bad); color: #fff; animation: breathe 1s ease-in-out infinite; }
 .speed .num { font-size: 16px; font-weight: 600; }
 @keyframes breathe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
@@ -338,18 +339,27 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
   .top b { font-size: 13.5px; } .top small { font-size: 9.5px; }
   .tail { width: 30px; height: 30px; font-size: 11px; }
   .top-speed button, .top-alert { width: 40px; height: 36px; }
+  .top-brand, .top-cash, .top-value { height: 38px; min-height: 0; }
   .nav { top: 42px; bottom: 0; right: auto; width: 50px; height: auto; flex-direction: column; border-top: 0; border-right: var(--panel-border); padding: 0; }
   .nav button span { display: none; }
   .nav button.on::after { left: 0; right: auto; top: 20%; bottom: 20%; width: 3px; height: auto; }
   .sheet { left: auto; right: 0; top: 42px; bottom: 0; width: min(57%, 390px); max-height: none; border-radius: 0; border-bottom: 0; border-right: 0; border-top: 0; }
   .sheet-head { padding: 3px 4px 3px 10px; }
   .sheet-body { padding: 8px 10px 10px; gap: 7px; }
-  .zoom { left: 58px; right: auto; top: 50px; flex-direction: row; }
+  /* The zoom buttons stand in a column beside the rail, clear of the panel and of the strips. */
+  .zoom { left: 58px; right: auto; top: 50px; flex-direction: column; }
   .zoom button { width: 36px; height: 36px; }
   .pickbar, .tut { top: 48px; left: 58px; right: auto; width: min(42%, 330px); font-size: 12.5px; padding: 6px 8px; flex-wrap: wrap; }
   .pickbar ~ .tut { top: auto; bottom: 6px; }
   .goalchip { top: 48px; left: 58px; max-width: min(42%, 330px); font-size: 12px; padding: 4px 8px 6px; }
   .zoom { top: auto; bottom: 8px; }
+  .pickbar ~ .tut { left: 100px; }
+  /* Beside an open panel the guide's strip keeps to the map, clear of the panel's buttons. */
+  .sheet ~ .tut { width: min(42%, 330px, max(calc(43% - 64px), calc(100% - 454px))); }
+  /* The guide's strip: step and "Skip" on one line, the text below it across the whole strip. */
+  .tut { row-gap: 0; }
+  .tut p { order: 2; flex: 1 1 100%; }
+  .tut button { margin-left: auto; min-height: 24px; }
   .toast, .sheet ~ .toast, .tut ~ .toast { top: auto; bottom: 50px; left: 58px; transform: none; max-width: 40%; }
   .menu { padding: 6px; }
   .menu-card { padding: 10px 12px; gap: 7px; width: min(560px, 100%); }
@@ -365,11 +375,23 @@ button.row:hover:not(:disabled) { background: var(--panel2); }
 /* A small frame, like the one on the game's page on Toki: hints use the whole width. */
 @media (max-height: 500px) and (max-width: 560px) and (orientation: landscape) {
   .sheet { width: 62%; }
-  .pickbar, .tut { width: auto; right: 6px; font-size: 11.5px; line-height: 1.28; flex-wrap: nowrap; padding: 5px 8px; gap: 6px; }
+  /* The guide's strip stays above an open panel, which starts below it (--tut-h is set in App.tsx). */
+  .play-ui:has(> .tut) .sheet { top: calc(48px + var(--tut-h, 0px)); }
+  .pickbar, .tut, .sheet ~ .tut { width: auto; right: 6px; font-size: 11.5px; line-height: 1.28; padding: 5px 8px; gap: 6px; }
+  .pickbar { flex-wrap: nowrap; }
+  .tut { gap: 0 6px; }
+  .tut button { min-height: 22px; }
   .goalchip { max-width: calc(100% - 64px); font-size: 11.5px; }
   .tut-n { font-size: 11px; }
-  .tut button { min-height: 24px; }
   .toast, .sheet ~ .toast, .tut ~ .toast { max-width: 72%; }
+}
+/* The narrowest small frame: an open panel takes all the room beside the rail, the route bar wraps. */
+@media (max-height: 500px) and (max-width: 360px) and (orientation: landscape) {
+  .sheet { width: calc(100% - 50px); }
+  .play-ui:has(.sheet) .zoom { display: none; }
+  .pickbar { flex-wrap: wrap; }
+  .pickbar p { flex: 1 1 100%; }
+  .tut { font-size: 11px; padding: 3px 8px 5px; }
 }
 /* A very narrow panel (a small frame with the panel beside the map). */
 .sheet { container-type: inline-size; }

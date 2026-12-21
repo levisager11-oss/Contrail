@@ -439,6 +439,12 @@ export function frame(now: number): void {
     emit();
   }
 }
+/** The screen refreshes stopped for a while (nothing to do): the next frame starts the clock afresh. */
+export function restartClock(): void {
+  last = 0;
+}
+/** Whether the clock needs screen refreshes: time runs, or a note is on screen until its time is up. */
+export const clockBusy = () => !!S.ui.toast || (S.ui.screen === "play" && !!S.g && !S.ui.paused && !blocked());
 /** How far the current week has run, 0 … 1 (for the planes on the map). */
 export const weekPhase = () => (S.ui.paused || blocked() ? 0 : Math.min(1, acc / WEEK_MS[S.ui.speed]));
 export const speedFactor = () => (S.ui.paused || blocked() ? 0 : 2000 / WEEK_MS[S.ui.speed]);
