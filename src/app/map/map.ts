@@ -1,5 +1,7 @@
 // The world map: a flat map that wraps left to right, drawn on a canvas. The land, routes and
 // labels go to a hidden canvas that is only redrawn when something changes; planes fly on top.
+// The land itself (with the grid and the compass rose) is kept in a picture a little larger than the
+// view, so moving the map, the slow drift behind the menu and small zooms only move that picture.
 import land from "../../data/land.json";
 import { CITIES } from "../../sim/cities";
 import { greatCircle } from "../../sim/geo";
@@ -9,6 +11,7 @@ import type { Airline, Game, Route } from "../../sim/types";
 import { yearOf } from "../../sim/types";
 import { themeOf, type MapLook } from "../themes";
 import { getLang } from "../i18n";
+import { pace } from "./pace";
 
 const LAND = land as { rings: number[][]; borders: number[][] };
 const TAU = Math.PI * 2;
@@ -139,6 +142,14 @@ function pattern(kind: string): HTMLCanvasElement {
 }
 const PATTERNS: Record<string, HTMLCanvasElement> = {};
 
+/** A contrail behind a plane of size 1 flying along +x: white at the plane, gone 4.5 lengths behind. */
+function contrail(c: CanvasRenderingContext2D): CanvasGradient {
+  const t = c.createLinearGradient(0, 0, -4.5, 0);
+  t.addColorStop(0, "rgba(255,255,255,.75)");
+  t.addColorStop(1, "rgba(255,255,255,0)");
+  return t;
+}
+
 export interface MapHandlers {
   city: (i: number) => void;
   many: (list: number[]) => void;
@@ -159,11 +170,43 @@ export interface MapState {
   drift: boolean;
 }
 
+/** One step of a 32-bit hash (FNV-1a over whole numbers). */
+const mix = (h: number, v: number) => Math.imul(h ^ (v | 0), 16777619);
+const strHash = (t: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) h = mix(h, t.charCodeAt(i));
+  return h;
+};
+
 export class WorldMap {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   base: HTMLCanvasElement;
   bctx: CanvasRenderingContext2D;
+  /** The land, the grid and the rose round the view: the view as it was drawn (`lv`), and `lv.m` device pixels more on every side */
+  private land: HTMLCanvasElement;
+  private lctx: CanvasRenderingContext2D;
+  private lv = { x: 0, y: 0, k: 0, w: 0, h: 0, dpr: 0, m: 0, era: 0 };
+  /** The era's layer over everything that stays on the screen: paper grain or scan lines, and the dark edges */
+  private over: HTMLCanvasElement | null = null;
+  private overKey = "";
+  /** At most this many pictures a second (0: as many as the screen shows). The game sets it; the recorder does not. */
+  fps = 0;
+  /** No screen refreshes at all while nothing on the map moves (`wake()` starts them again). The game sets it; the recorder does not. */
+  rests = false;
+  private running = false;
+  private idle = 0;
+  /** The kept land may be moved, or stretched a little while zooming, instead of drawn again (the game; not the recorder). */
+  quick = false;
+  /** Something the map shows may have changed: compared with what is drawn before the next picture (see `sig`). */
+  check = false;
+  private sigVal = 0;
+  private sigG: Game | null = null;
+  private paced = -Infinity;
+  private lastK = 0;
+  private kAt = 0;
+  private settled = true;
+  private trail: CanvasGradient | null = null;
   w = 0;
   h = 0;
   dpr = 1;
@@ -197,7 +240,12 @@ export class WorldMap {
     this.ctx = canvas.getContext("2d")!;
     this.base = document.createElement("canvas");
     this.bctx = this.base.getContext("2d")!;
-    this.ro = new ResizeObserver(() => this.resize());
+    this.land = document.createElement("canvas");
+    this.lctx = this.land.getContext("2d")!;
+    this.ro = new ResizeObserver(() => {
+      this.resize();
+      this.wake();
+    });
     this.ro.observe(canvas);
     this.resize();
     this.k = this.minK() * 1.15;
@@ -207,16 +255,42 @@ export class WorldMap {
     canvas.addEventListener("pointercancel", this.up);
     canvas.addEventListener("pointerleave", () => this.setHover(-1));
     canvas.addEventListener("wheel", this.wheel, { passive: false });
-    const loop = (t: number) => {
-      this.raf = requestAnimationFrame(loop);
-      this.frame(t);
+    // A tap on a city opens a panel; the click a phone sends after the touch must not press a button of that panel.
+    const noClick = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
     };
-    this.raf = requestAnimationFrame(loop);
+    canvas.addEventListener("touchstart", noClick, { passive: false });
+    canvas.addEventListener("touchend", noClick, { passive: false });
+    document.fonts?.addEventListener?.("loadingdone", this.fontsIn);
+    this.wake();
+  }
+  private loop = (t: number): void => {
+    this.idle = this.frame(t) ? 0 : this.idle + 1;
+    if (!this.rests || this.idle < 20) this.raf = requestAnimationFrame(this.loop);
+    else this.running = false;
+  };
+  /** Something may move or change: draw again from the next screen refresh. */
+  wake(): void {
+    this.idle = 0;
+    if (this.running) return;
+    this.running = true;
+    this.lastFrame = 0;
+    this.raf = requestAnimationFrame(this.loop);
   }
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.running = false;
+    this.rests = true;
     this.ro.disconnect();
+    document.fonts?.removeEventListener?.("loadingdone", this.fontsIn);
   }
+  /** A font arrived: names were measured and drawn with a stand-in until now. */
+  private fontsIn = (): void => {
+    this.labelW.clear();
+    this.lv.k = 0;
+    this.dirty = true;
+    this.wake();
+  };
 
   resize(): void {
     const r = this.canvas.getBoundingClientRect();
@@ -274,9 +348,11 @@ export class WorldMap {
       this.k = k1;
       this.clamp();
       this.dirty = true;
+      this.wake();
       return;
     }
     this.anim = { x0: this.x, y0: this.y, k0: this.k, x1, y1, k1, t0: performance.now(), dur: 520 };
+    this.wake();
   }
   /** The part of the map no panel covers, less a margin for labels (smaller on a small screen). */
   private free(mx: number, my: number): [number, number] {
@@ -296,6 +372,7 @@ export class WorldMap {
     let d = cx - this.x;
     d -= Math.round(d);
     this.anim = { x0: this.x, y0: this.y, k0: this.k, x1: this.x + d, y1: cy, k1, t0: performance.now(), dur: 520 };
+    this.wake();
   }
   /** Show a group of cities: the first is kept in view, the others as far as the zoom allows. */
   fitCities(list: number[]): void {
@@ -313,6 +390,7 @@ export class WorldMap {
     let d = cx - this.x;
     d -= Math.round(d);
     this.anim = { x0: this.x, y0: this.y, k0: this.k, x1: this.x + d, y1: cy, k1, t0: performance.now(), dur: 520 };
+    this.wake();
   }
   zoomBy(f: number, px = this.w / 2, py = this.h / 2): void {
     const k1 = Math.max(this.minK(), Math.min(this.maxK(), this.k * f));
@@ -322,6 +400,7 @@ export class WorldMap {
     this.y = wy - (py - this.h / 2) / k1;
     this.clamp();
     this.dirty = true;
+    this.wake();
   }
 
   // ---------- Input ----------
@@ -330,6 +409,7 @@ export class WorldMap {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   private down = (e: PointerEvent): void => {
+    this.wake();
     const p = this.pos(e);
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -345,6 +425,7 @@ export class WorldMap {
     }
   };
   private move = (e: PointerEvent): void => {
+    this.wake();
     const p = this.pos(e);
     const old = this.pointers.get(e.pointerId);
     if (!old) {
@@ -377,6 +458,7 @@ export class WorldMap {
     }
   };
   private up = (e: PointerEvent): void => {
+    this.wake();
     const had = this.pointers.has(e.pointerId);
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
@@ -395,6 +477,7 @@ export class WorldMap {
   };
   private wheel = (e: WheelEvent): void => {
     e.preventDefault();
+    this.wake();
     const p = this.pos(e);
     this.anim = null;
     this.zoomBy(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0022), p.x, p.y);
@@ -403,6 +486,7 @@ export class WorldMap {
     if (i !== this.hover) {
       this.hover = i;
       this.dirty = true;
+      this.wake();
       this.canvas.style.cursor = i >= 0 ? "pointer" : "";
     }
   }
@@ -463,10 +547,16 @@ export class WorldMap {
   }
 
   // ---------- Drawing ----------
-  private frame(now: number): void {
+  /** One screen refresh. Says whether anything is going on (false: the map could rest). */
+  private frame(now: number): boolean {
+    // With a cap, some refreshes are left out (a 120 Hz phone draws every second one at 60).
+    const p = pace(now, this.paced, this.fps);
+    if (!p.draw) return true;
+    this.paced = p.last;
     const dt = Math.min(100, now - (this.lastFrame || now));
     this.lastFrame = now;
-    if (this.w < 60) return;
+    if (this.w < 60) return false;
+    const coasting = !this.drag && (Math.abs(this.vx) > 0.02 || Math.abs(this.vy) > 0.02);
     if (this.anim) {
       const a = this.anim;
       const t = Math.min(1, (now - a.t0) / a.dur);
@@ -477,7 +567,7 @@ export class WorldMap {
       if (t >= 1) this.anim = null;
       this.clamp();
       this.dirty = true;
-    } else if (!this.drag && (Math.abs(this.vx) > 0.02 || Math.abs(this.vy) > 0.02)) {
+    } else if (coasting) {
       this.x -= (this.vx * dt) / this.k;
       this.y -= (this.vy * dt) / this.k;
       const f = Math.pow(0.994, dt);
@@ -491,8 +581,25 @@ export class WorldMap {
       this.dirty = true;
     }
     this.tPlanes += dt * this.state.speed;
+    if (this.k !== this.lastK) {
+      this.lastK = this.k;
+      this.kAt = now;
+    }
+    this.settled = now - this.kAt > 160;
+    if (this.check) {
+      this.check = false;
+      const s = this.sig();
+      if (s !== this.sigVal || this.state.g !== this.sigG) {
+        this.sigVal = s;
+        this.sigG = this.state.g;
+        this.dirty = true;
+      }
+    }
+    // A zoom has come to rest on a stretched picture of the land: draw it sharp again.
+    if (this.lv.k && this.lv.k !== this.k && this.settled) this.dirty = true;
     const moving = this.state.speed > 0 && !!this.state.g;
-    if (!this.dirty && !moving) return;
+    const busy = moving || coasting || !!this.anim || this.state.drift || this.pointers.size > 0 || (this.lv.k > 0 && this.lv.k !== this.k);
+    if (!this.dirty && !moving) return busy;
     if (this.dirty) {
       this.drawBase();
       this.dirty = false;
@@ -503,28 +610,151 @@ export class WorldMap {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.drawPlanes(c);
     this.frames++;
+    return true;
   }
 
-  private copies(): number[] {
-    // Which copies of the world are in view.
+  /** All the base picture depends on, besides the camera and the size, as one number. */
+  private sig(): number {
+    const s = this.state, g = s.g;
+    let h = 0x811c9dc5;
+    h = mix(h, s.era);
+    h = mix(h, s.labels ? 1 : 0);
+    h = mix(h, s.rivalsOn ? 1 : 0);
+    h = mix(h, s.sel.city ?? -1);
+    h = mix(h, s.sel.route ?? -1);
+    h = mix(h, this.hover);
+    h = mix(h, getLang() === "de" ? 1 : 0);
+    if (s.pick) {
+      h = mix(h, s.pick.from);
+      h = mix(h, s.pick.ok.size);
+      for (const i of s.pick.ok) h = mix(h, i);
+      h = mix(h, s.pick.good ? s.pick.good.size : -1);
+      if (s.pick.good) for (const i of s.pick.good) h = mix(h, i);
+    } else h = mix(h, -2);
+    if (g) {
+      h = mix(h, yearOf(g.week));
+      const me = g.airlines[0];
+      for (const b of me.bases) h = mix(h, b);
+      h = mix(h, -3);
+      for (const r of me.routes) {
+        h = mix(h, r.id);
+        h = mix(h, r.a);
+        h = mix(h, r.b);
+        h = mix(h, r.last.legs);
+      }
+      h = mix(h, -4);
+      for (const p of me.planes) {
+        if (!p.jobs.length) continue;
+        h = mix(h, p.id);
+        h = mix(h, p.fr ? 1 : 0);
+        for (const j of p.jobs) h = mix(h, j.r);
+      }
+      if (s.rivalsOn) {
+        for (const al of g.airlines) {
+          if (al.id === 0) continue;
+          h = mix(h, al.alive ? 1 : 0);
+          h = mix(h, strHash(al.color));
+          for (const r of al.routes) {
+            h = mix(h, r.a * 1000 + r.b);
+            h = mix(h, r.last.legs > 0 ? 1 : 0);
+          }
+          h = mix(h, -5);
+        }
+      }
+    }
+    return h;
+  }
+
+  private copies(margin = 0): number[] {
+    // Which copies of the world are in view (and `margin` pixels beside it).
     const out: number[] = [];
-    const half = this.w / 2 / this.k;
+    const half = (this.w / 2 + margin) / this.k;
     for (let n = Math.floor(this.x - half - 0.06); n <= Math.floor(this.x + half + 0.06); n++) out.push(n);
     return out;
   }
 
   private drawBase(): void {
-    const c = this.bctx, L = themeOf(this.state.era).map, w = this.w, h = this.h, k = this.k, dpr = this.dpr;
+    const c = this.bctx, L = themeOf(this.state.era).map, dpr = this.dpr;
     const g = this.state.g;
+    this.placeLand(c);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.lineJoin = "round";
+
+    if (g) {
+      const me = g.airlines[0];
+      if (this.state.rivalsOn) {
+        for (const al of g.airlines) {
+          if (al.id === 0 || !al.alive) continue;
+          c.strokeStyle = al.color;
+          c.globalAlpha = 0.6;
+          c.lineWidth = 1.2;
+          c.setLineDash([]);
+          c.beginPath();
+          for (const r of al.routes) this.arcPath(c, arc(r.a, r.b));
+          c.stroke();
+        }
+        c.globalAlpha = 1;
+      }
+      this.drawRoutes(c, L, me);
+    }
+    this.drawCities(c, L);
+    c.setLineDash([]);
+
+    // The look of the era on top.
+    this.drawOver(c, L);
+  }
+
+  /** Puts the kept picture of the land under the view, drawing it again when it does not fit the camera any more. */
+  private placeLand(c: CanvasRenderingContext2D): void {
+    const lv = this.lv, k = this.k, dpr = this.dpr;
+    const bw = this.base.width, bh = this.base.height;
+    let ok = lv.k > 0 && lv.era === this.state.era && lv.dpr === dpr && lv.w === this.w && lv.h === this.h;
+    let s = 1, ox = 0, oy = 0;
+    if (ok) {
+      let d = lv.x - this.x;
+      d -= Math.round(d);
+      s = k / lv.k;
+      const exact = s === 1 && d === 0 && lv.y === this.y;
+      ox = d * k * dpr - lv.m * s + (this.w / 2) * dpr * (1 - s);
+      oy = (lv.y - this.y) * k * dpr - lv.m * s + (this.h / 2) * dpr * (1 - s);
+      if (!exact) {
+        // Moved: only for the game, and only while the picture still covers the screen. Stretched: only while the zoom moves, and not much.
+        if (!this.quick || (s !== 1 && (this.settled || s < 0.8 || s > 1.25))) ok = false;
+        else if (ox > -1 || oy > -1 || ox + this.land.width * s < bw + 1 || oy + this.land.height * s < bh + 1) ok = false;
+      }
+    }
+    if (!ok) {
+      this.drawLand();
+      s = 1;
+      ox = oy = -lv.m;
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (s === 1) c.drawImage(this.land, Math.round(ox), Math.round(oy));
+    else c.drawImage(this.land, ox, oy, this.land.width * s, this.land.height * s);
+  }
+
+  /** The picture of the land: the sea and its grid, the land and the rose, as the view would show them, and more on every side. */
+  private drawLand(): void {
+    const c = this.lctx, L = themeOf(this.state.era).map, w = this.w, h = this.h, k = this.k, dpr = this.dpr;
+    // In device pixels; none for the recorder, whose camera never stops moving.
+    const m = this.quick ? Math.round(Math.min(128, Math.max(w, h) * 0.15) * dpr) : 0;
+    const pw = this.base.width + 2 * m, ph = this.base.height + 2 * m;
+    if (this.land.width !== pw || this.land.height !== ph) {
+      this.land.width = pw;
+      this.land.height = ph;
+    }
+    Object.assign(this.lv, { x: this.x, y: this.y, k, w, h, dpr, m, era: this.state.era });
+    const mc = m / dpr;
+    c.setTransform(dpr, 0, 0, dpr, m, m);
+    // The sea, shaded from the top of the view to its bottom (and plain beyond).
     const grad = c.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, L.sea);
     grad.addColorStop(1, L.sea2);
     c.fillStyle = grad;
-    c.fillRect(0, 0, w, h);
+    c.fillRect(-mc, -mc, w + 2 * mc, h + 2 * mc);
     if (L.fx === "dots" || L.fx === "glass") {
       c.fillStyle = c.createPattern((PATTERNS[L.fx] ??= pattern(L.fx)), "repeat")!;
-      c.fillRect(0, 0, w, h);
+      c.fillRect(-mc, -mc, w + 2 * mc, h + 2 * mc);
     }
     // Lines of latitude and longitude.
     c.strokeStyle = L.grid;
@@ -532,23 +762,23 @@ export class WorldMap {
     c.beginPath();
     const stepLon = k > 2600 ? 10 : 30;
     for (let lon = -180; lon < 180; lon += stepLon) {
-      for (const n of this.copies()) {
+      for (const n of this.copies(mc)) {
         const x = Math.round((xOf(lon) + n - this.x) * k + w / 2) + 0.5;
-        if (x < 0 || x > w) continue;
-        c.moveTo(x, 0);
-        c.lineTo(x, h);
+        if (x < -mc || x > w + mc) continue;
+        c.moveTo(x, -mc);
+        c.lineTo(x, h + mc);
       }
     }
     for (let lat = -40; lat <= 80; lat += k > 2600 ? 10 : 20) {
       const y = Math.round(this.sy(yOf(lat))) + 0.5;
-      c.moveTo(0, y);
-      c.lineTo(w, y);
+      c.moveTo(-mc, y);
+      c.lineTo(w + mc, y);
     }
     c.stroke();
 
     // Land.
-    for (const n of this.copies()) {
-      const tx = ((n - this.x) * k + w / 2) * dpr, ty = (-this.y * k + h / 2) * dpr;
+    for (const n of this.copies(mc)) {
+      const tx = ((n - this.x) * k + w / 2) * dpr + m, ty = (-this.y * k + h / 2) * dpr + m;
       c.setTransform(k * dpr, 0, 0, k * dpr, tx, ty);
       if (L.fx === "paper" || L.fx === "dots") {
         c.strokeStyle = L.fx === "paper" ? "rgba(60,90,90,.28)" : "rgba(255,255,255,.2)";
@@ -573,50 +803,47 @@ export class WorldMap {
       c.lineJoin = "round";
       c.stroke(landPath!);
     }
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(dpr, 0, 0, dpr, m, m);
 
-    if (L.fx === "paper") this.rose(c, L);
-
-    if (g) {
-      const me = g.airlines[0];
-      if (this.state.rivalsOn) {
-        for (const al of g.airlines) {
-          if (al.id === 0 || !al.alive) continue;
-          c.strokeStyle = al.color;
-          c.globalAlpha = 0.6;
-          c.lineWidth = 1.2;
-          c.setLineDash([]);
-          c.beginPath();
-          for (const r of al.routes) this.arcPath(c, arc(r.a, r.b));
-          c.stroke();
-        }
-        c.globalAlpha = 1;
-      }
-      this.drawRoutes(c, L, me);
-    }
-    this.drawCities(c, L);
-    c.setLineDash([]);
-
-    // The look of the era on top.
-    if (L.fx === "paper" || L.fx === "crt") {
-      c.fillStyle = c.createPattern((PATTERNS[L.fx] ??= pattern(L.fx)), "repeat")!;
-      c.fillRect(0, 0, w, h);
-    }
-    if (L.vignette !== "rgba(0,0,0,0)") {
-      const v = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75);
-      v.addColorStop(0, "rgba(0,0,0,0)");
-      v.addColorStop(1, L.vignette);
-      c.fillStyle = v;
-      c.fillRect(0, 0, w, h);
-    }
+    if (L.fx === "paper") this.rose(c, L, mc);
   }
 
-  private rose(c: CanvasRenderingContext2D, L: MapLook): void {
+  /** The era's layer over the whole view, kept as a picture: it only changes with the era and the size. */
+  private drawOver(c: CanvasRenderingContext2D, L: MapLook): void {
+    const grain = L.fx === "paper" || L.fx === "crt", edge = L.vignette !== "rgba(0,0,0,0)";
+    if (!grain && !edge) return;
+    const w = this.w, h = this.h, dpr = this.dpr;
+    const key = `${this.state.era}|${w}|${h}|${dpr}`;
+    const o = (this.over ??= document.createElement("canvas"));
+    if (key !== this.overKey) {
+      this.overKey = key;
+      o.width = this.base.width;
+      o.height = this.base.height;
+      const x = o.getContext("2d")!;
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (grain) {
+        x.fillStyle = x.createPattern((PATTERNS[L.fx] ??= pattern(L.fx)), "repeat")!;
+        x.fillRect(0, 0, w, h);
+      }
+      if (edge) {
+        const v = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75);
+        v.addColorStop(0, "rgba(0,0,0,0)");
+        v.addColorStop(1, L.vignette);
+        x.fillStyle = v;
+        x.fillRect(0, 0, w, h);
+      }
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(o, 0, 0);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  private rose(c: CanvasRenderingContext2D, L: MapLook, margin = 0): void {
     // A compass rose in the South Pacific, as on old charts.
-    for (const n of this.copies()) {
+    for (const n of this.copies(margin)) {
       const x = (xOf(-128) + n - this.x) * this.k + this.w / 2, y = this.sy(yOf(-36));
       const r = Math.max(16, this.k * 0.022);
-      if (x < -r * 2 || x > this.w + r * 2) continue;
+      if (x < -margin - r * 2 || x > this.w + margin + r * 2) continue;
       c.save();
       c.translate(x, y);
       c.strokeStyle = L.coast;
@@ -839,6 +1066,7 @@ export class WorldMap {
     const me = g.airlines[0];
     const z = this.k / this.minK();
     const size = Math.max(6, Math.min(12, 5 + z * 1.6));
+    const trail = (this.trail ??= contrail(c));
     const typeOn = new Map<number, string>();
     for (const p of me.planes) for (const j of p.jobs) if (!typeOn.has(j.r) || PLANE[p.t].seats > PLANE[typeOn.get(j.r)!].seats) typeOn.set(j.r, p.t);
     const one = (r: Route, n: number, kind: string, fill: string, edge: string, sz: number) => {
@@ -857,29 +1085,24 @@ export class WorldMap {
         let ang = Math.atan2(p[i0 * 2 + 3] - p[i0 * 2 + 1], p[i0 * 2 + 2] - p[i0 * 2]);
         if (back) ang += Math.PI;
         if (kind === "dot") {
-          c.beginPath();
+          // Added to the airline's path, filled once for all its planes.
+          c.moveTo(x + sz, y);
           c.arc(x, y, sz, 0, TAU);
-          c.fillStyle = fill;
-          c.fill();
           continue;
-        }
-        // The contrail.
-        if (kind !== "prop") {
-          const len = sz * 4.5;
-          const tr = c.createLinearGradient(x, y, x - Math.cos(ang) * len, y - Math.sin(ang) * len);
-          tr.addColorStop(0, "rgba(255,255,255,.75)");
-          tr.addColorStop(1, "rgba(255,255,255,0)");
-          c.strokeStyle = tr;
-          c.lineWidth = Math.max(1.5, sz * 0.22);
-          c.beginPath();
-          c.moveTo(x - Math.cos(ang) * sz * 0.8, y - Math.sin(ang) * sz * 0.8);
-          c.lineTo(x - Math.cos(ang) * len, y - Math.sin(ang) * len);
-          c.stroke();
         }
         c.save();
         c.translate(x, y);
         c.rotate(ang);
         c.scale(sz, sz);
+        // The contrail: one gradient along the plane's own axis serves every plane.
+        if (kind !== "prop") {
+          c.strokeStyle = trail;
+          c.lineWidth = Math.max(1.5, sz * 0.22) / sz;
+          c.beginPath();
+          c.moveTo(-0.8, 0);
+          c.lineTo(-4.5, 0);
+          c.stroke();
+        }
         c.lineWidth = 2.4 / sz;
         c.lineJoin = "round";
         c.strokeStyle = edge;
@@ -893,10 +1116,13 @@ export class WorldMap {
       let count = 0;
       for (const al of g.airlines) {
         if (al.id === 0 || !al.alive) continue;
+        c.beginPath();
         for (const r of al.routes) {
           if (r.last.legs <= 0 || count++ > 260) continue;
           one(r, 1, "dot", al.color, "", 2.2);
         }
+        c.fillStyle = al.color;
+        c.fill();
       }
     }
     for (const r of me.routes) {

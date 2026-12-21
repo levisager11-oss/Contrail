@@ -6,7 +6,7 @@ import { goalsOf, nextGoal, bonusOf } from "../../sim/goals";
 import { advise, bestPick, type Tip } from "../../sim/advice";
 import { yearOf } from "../../sim/types";
 import { WorldMap } from "../map/map";
-import { S, blocked, closeAll, closeOverlay, closeSheet, emit, frame, lookEra, openSheet, setPaused, setSpeed, sfx, speedFactor, tokiEvent, useStore, persist, type Sheet } from "../store";
+import { S, blocked, clockBusy, closeAll, closeOverlay, closeSheet, emit, frame, lookEra, openSheet, restartClock, setPaused, setSpeed, sfx, speedFactor, tokiEvent, useStore, persist, type Sheet } from "../store";
 import { T, dateOf, money, moneySigned, getLang, int } from "../i18n";
 import { newsVoice } from "../themes";
 import { Btn, Icon } from "./bits";
@@ -17,6 +17,8 @@ import { cityName, reachable, pickGuess, tipShort } from "../play";
 
 let map: WorldMap | null = null;
 export const theMap = () => map;
+/** Starts the screen refreshes of the clock and the map again after they rested (set up in App). */
+let wakeLoops = () => {};
 let lastFocus = -2;
 let lastSheetKey = "";
 let lastPick = -1;
@@ -265,9 +267,24 @@ export function App() {
         else if (S.ui.sheet && !S.ui.pick && window.matchMedia("(max-width: 899px) and (orientation: portrait)").matches) closeAll();
       },
     };
-    let raf = 0;
-    const loop = (t: number) => { raf = requestAnimationFrame(loop); frame(t); if (map) map.state.speed = S.ui.screen === "play" ? speedFactor() : 0.35; };
-    raf = requestAnimationFrame(loop);
+    // The clock runs on screen refreshes while time runs or a note waits to go; paused, it rests (no refreshes
+    // at all, which saves battery) until the next change to the game or the interface wakes it.
+    let raf = 0, running = false;
+    const loop = (t: number) => {
+      frame(t);
+      if (map) map.state.speed = S.ui.screen === "play" ? speedFactor() : 0.35;
+      if (clockBusy()) raf = requestAnimationFrame(loop);
+      else running = false;
+    };
+    wakeLoops = () => {
+      if (!running) {
+        running = true;
+        restartClock();
+        raf = requestAnimationFrame(loop);
+      }
+      map?.wake();
+    };
+    map.rests = true;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
@@ -282,7 +299,7 @@ export function App() {
     };
     window.addEventListener("keydown", key);
     emit();
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", key); map?.destroy(); map = null; };
+    return () => { cancelAnimationFrame(raf); running = false; wakeLoops = () => {}; window.removeEventListener("keydown", key); map?.destroy(); map = null; };
   }, []);
 
   // Hand the map what it should show, and tell it which part of the screen the panels cover.
@@ -297,6 +314,10 @@ export function App() {
     m.sel = playing ? S.ui.sel : {};
     m.labels = S.save.set.labels;
     m.drift = !playing;
+    // Phones draw the game at 60 pictures a second at most (a 120 Hz screen would draw twice as many for the same
+    // look); computers follow their screen. The menu's slow drift needs no more than 30.
+    map.fps = playing ? (matchMedia("(pointer: coarse)").matches ? 60 : 0) : 30;
+    map.quick = true;
     m.pick = playing && S.ui.pick && S.g ? { from: S.ui.pick.from, ok: reachable(S.g, S.ui.pick.from), good: new Set([...pickGuess(S.g, S.ui.pick.from)].filter((x) => x[1] > 0).map((x) => x[0])) } : null;
     const w = window.innerWidth, h = window.innerHeight;
     const inset = { left: 0, right: 0, top: playing ? 50 : 0, bottom: playing ? 56 : 0 };
@@ -310,14 +331,20 @@ export function App() {
     const nav = document.querySelector(".nav") as HTMLElement | null;
     if (nav) { const r = nav.getBoundingClientRect(); if (r.height > r.width) inset.left = Math.max(inset.left, r.right); }
     // Hints lie over the map as well: what they point at has to stay visible beside them.
+    let tutH = 0;
     for (const strip of document.querySelectorAll(".tut, .pickbar, .goalchip")) {
       const r = strip.getBoundingClientRect();
       if (!r.height) continue;
+      if (strip.classList.contains("tut")) tutH = r.height;
       if (r.top < h / 2) inset.top = Math.max(inset.top, r.bottom);
       else inset.bottom = Math.max(inset.bottom, h - r.top);
     }
     map.inset = inset;
-    map.dirty = true;
+    // In a small frame an open panel moves down below the guide's strip (styles.css).
+    const ui = document.querySelector(".play-ui") as HTMLElement | null;
+    if (ui) ui.style.setProperty("--tut-h", Math.ceil(tutH) + "px");
+    map.check = true;
+    wakeLoops();
     const f = S.ui.focus;
     if (f && f.t !== lastFocus) {
       lastFocus = f.t;
