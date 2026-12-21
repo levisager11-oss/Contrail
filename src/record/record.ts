@@ -11,7 +11,7 @@ import { Rng } from "../sim/rng";
 import { dist } from "../sim/market";
 import { PLANE } from "../sim/planes";
 import { weekOfYear, yearOf, type Game } from "../sim/types";
-import { WorldMap, arc } from "../app/map/map";
+import { WorldMap, arc, landReady } from "../app/map/map";
 import { THEMES, themeOf } from "../app/themes";
 import { dateOf, int, setLang } from "../app/i18n";
 import { addBase, addService, bestType, pickRoute, upkeep, warmStart } from "./plan";
@@ -118,6 +118,7 @@ export async function record(params: URLSearchParams): Promise<void> {
   for (const t of THEMES) for (const f of [t.map.labelFont, t.vars["--font-head"], t.vars["--font-num"]]) for (const w of ["400", "600"]) fonts.add(`${w} 16px ${f}`);
   await Promise.all([...fonts].map((f) => document.fonts.load(f).catch(() => [])));
   await document.fonts.ready;
+  await landReady;
 
   const canvas = document.createElement("canvas");
   canvas.className = "rec";

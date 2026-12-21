@@ -6,6 +6,14 @@
     <meta name="theme-color" content="#a9cdc6" />
     <title>Contrail</title>
     <meta name="description" content="Build an airline from one propeller plane in 1955 to a world network in 2040." />
+    <!-- Shown until the game's code has run: the title's logo on the sea. The font holds only these letters of Pacifico
+         (SIL Open Font License, Copyright 2018 The Pacifico Project Authors). main.tsx takes it away. -->
+    <style>
+      @font-face { font-family: "Contrail Logo"; src: url(data:font/woff2;base64,d09GMgABAAAAAAUAAA0AAAAACLAAAASwAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG4F8HCoGYABkEQgKiFCHKAE2AiQDJAsUAAQgBYE8ByAbEwdRVHA6KL44yIZMrHGTxmu3WiQ75ppNY6EhhLk0513jCb4QLMIvWbiWs8nlAbGEoFDVobA1Ai2BqkWJjlEocF3chlh6Jr6i2tqPe1uODOJl6aT04Ay23wJBsaZ7IReWNhMVGQ2kwkWw/0K2PL5GVtUCuU6NQvje3fFvMbaFetqnEIqwAm/+jLpUv6UVfdEXeg1wRErdlFLxLNaKYDTkpWGpYKGG4cwThgOgWVaXz1jCsytBAJWILKzRbLWhaX9jDpEAqA9tk/HanAILT8LAlEkDjk/BGJGQJTd6vm0agKUAu56mICGCjMAIHNNCAPTpP/1QH72KnAw+if8bJMdQcD5cjHLkfChx0keOE48UdxbANCZBofatq6XMaLQRwJKMHwbNl6nU4QcZABCwmGw1Nt7e8LN05mn/DEHcx0kgTw9Zu9YADmBAYBE+wq2SDgwMDJ+fViM6o8Xu/OeZm6VlM84AffTSTZfIKiD0jyC10goTQAt0gKEva0hS8bHBT83ttlKM82tEvLyFTliQyvty7Rp2ev2KP70KOFclC2TWIGa+ceUcwIU6vd7fy5/9gJ4r53yP8HS/c3YAeEkD5s7xy9WwSMIBLcJzvnPV82HR/i2L1tR3H+bz6nQv4FT1wcZmLyy2Fhb8NGOF+m+HVL7uGV4e6fOe0xOv61fYaRibfAd3q7MbEBga81y/uj4PY7j03z+ZjAU3Lal+P4DIiTmUJN3Yu923l/8dlly/B41OAjhU21EHhgKmjJsz0Ab7osixWzSXBf5yPbe+Hp15VYwV1RkVc/n/NY5Vn+DRhM6Ux7tFWUmpKYHGCvZy6CeDN3+AGBhukettP5OZV10xXVkl5ib+VFX5JRmbIxuRPmQNkjjs/e3d7FsKfKypD2otaeqSFKE2aoYyfBGod1zbhfU5JUG6ItBaUTzpWna3q35UZoPU9rY6I/lIPdFmKqgz90hKpshLXw4mmCja0Q0CnZSpTaj1ejBbgkEMoCXLivwnEd2PGquLyPMB2x+vrzkVZWnm5zVaWmCiW3C/V03HzzO3Uj+tP+4TU/7e31444/WnFb9iaTZZnq9GnBBw4xBp96uQympqiJJ/CuFfM7uLxbzdE12Uxc3NZSnRRB8kJ0wO8/rHPhVhaappoIcE6885DPxalSq15DfbB/ww0LhpyTixY8tG7E6NsjXy0lcM1XPSz4m2MHEKiuN2elSBp3PJnr2lPQlUy+CqnAk5Tja688I+nC1Ynssn6US7z+iKz0hRrT0Ocgra0SowzcxtUOvVqlTt+38l/pbRlhZn/ClKsiLWdD1lfTzZemtEor6Cqr3eYPlUGn7XXJteQEBxap7aiuaah3fhkpdyEKvi6xy3BiVahlQAACAAV3l25p1aKDT6ygP5NwAcXSyfAHBzIqvwd/WfbqEofwyAHFN11ht8Q6jPw+vBN1KGEmB3KuIaST9Uw0YSH2jEYeJxnEbUIwRQWiSzTBi6J44DiAlHOSWAdUC1xeqz6zRaJyxLhkwFAnq0KlgHotCpdQrLM/YLeoivUMxUuoivrXfkgCUYXHhaHXLp0o3qwMiFsk35pi8LxnKUelSpLWang+O2puFWc/9blQU=) format("woff2"); font-display: block; }
+      #splash { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(#a9cdc6, #8fbdb8); color: #c8402b; }
+      #splash b { font: 400 52px/1 "Contrail Logo", cursive; padding: 0 0.15em; text-shadow: 2px 2px 0 #eadcb8, 3px 3px 0 rgba(42, 33, 24, 0.35); }
+      #splash svg { display: block; width: 190px; height: 8px; margin-top: 2px; opacity: 0.85; }
+    </style>
 <script>
 /* Toki save support v17. Put this in the game's HTML <head>, before the game's own scripts.
    Inside Toki, it keeps a copy of everything the game stores in localStorage, so progress
@@ -359,6 +367,7 @@
 </script>
   </head>
   <body>
+    <div id="splash" aria-hidden="true"><b>Contrail</b><svg viewBox="0 0 120 14" preserveAspectRatio="none"><path d="M2 11 C40 12 80 9 104 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 5 4 5 9 5 200" /><path d="M118 2l-12 1 5 5z" fill="currentColor" /></svg></div>
     <div id="app"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

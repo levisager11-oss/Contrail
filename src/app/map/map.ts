@@ -2,7 +2,6 @@
 // labels go to a hidden canvas that is only redrawn when something changes; planes fly on top.
 // The land itself (with the grid and the compass rose) is kept in a picture a little larger than the
 // view, so moving the map, the slow drift behind the menu and small zooms only move that picture.
-import land from "../../data/land.json";
 import { CITIES } from "../../sim/cities";
 import { greatCircle } from "../../sim/geo";
 import { airportClass, dist } from "../../sim/market";
@@ -13,8 +12,25 @@ import { themeOf, type MapLook } from "../themes";
 import { getLang } from "../i18n";
 import { pace } from "./pace";
 
-const LAND = land as { rings: number[][]; borders: number[][] };
 const TAU = Math.PI * 2;
+
+/** Coastlines and borders (public/land.json, made by tools/make-land.mjs), a third of what the game loads. Asked for
+ * as soon as the code runs rather than bundled with it, so the title does not wait for them; until they are in, the
+ * map shows only the sea. */
+let LAND: { rings: number[][]; borders: number[][] } | null = null;
+async function loadLand(): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    try {
+      const res = await fetch("./land.json");
+      if (res.ok) {
+        LAND = await res.json();
+        return;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+  }
+}
+export const landReady: Promise<void> = loadLand();
 const yOf = (lat: number) => (-1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * ((lat * Math.PI) / 180)))) / TAU;
 const xOf = (lon: number) => (lon + 180) / 360;
 const TOP = yOf(80), BOTTOM = yOf(-57);
@@ -23,7 +39,7 @@ export const WORLD_H = BOTTOM - TOP;
 let landPath: Path2D | null = null;
 let borderPath: Path2D | null = null;
 function paths(): void {
-  if (landPath) return;
+  if (landPath || !LAND) return;
   landPath = new Path2D();
   for (const r of LAND.rings) {
     // Land south of the map's edge (Antarctica) is not drawn. Land that crosses the date line
@@ -236,6 +252,13 @@ export class WorldMap {
 
   constructor(canvas: HTMLCanvasElement) {
     paths();
+    if (!landPath)
+      void landReady.then(() => {
+        paths();
+        this.lv.k = 0;
+        this.dirty = true;
+        this.wake();
+      });
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d")!;
     this.base = document.createElement("canvas");
@@ -678,6 +701,7 @@ export class WorldMap {
     const g = this.state.g;
     this.placeLand(c);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!landPath) return this.drawOver(c, L);
     c.lineJoin = "round";
 
     if (g) {
@@ -776,6 +800,7 @@ export class WorldMap {
     }
     c.stroke();
 
+    if (!landPath) return;
     // Land.
     for (const n of this.copies(mc)) {
       const tx = ((n - this.x) * k + w / 2) * dpr + m, ty = (-this.y * k + h / 2) * dpr + m;

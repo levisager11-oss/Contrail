@@ -115,6 +115,12 @@ straight away). Careers started before, and every daily challenge, play exactly 
   always give the same game (that is what makes the daily challenge fair).
 - `src/app/` is what you see: the map on a canvas (`map/`), the panels (`ui/`, Preact), six era
   looks (`themes.ts`, `styles.css`), sound, saving.
+- Speed and battery (`map/map.ts`): the sea, the land and the grid are kept as a picture a little larger
+  than the view, so panning, the menu's drift and small zooms only move or stretch it; routes, cities and
+  names are drawn again only when what they show changed. Phones draw at most 60 pictures a second
+  (`map/pace.ts`), the menu 30; paused with nothing moving, the map and the clock stop asking for screen
+  refreshes until the next change. The coastlines (`public/land.json`, from `npm run land`) are loaded
+  after the code, so the title does not wait for them; `index.html` shows the logo until the code runs.
 - The game saves itself in the browser (`localStorage`, one entry, squeezed, well under 150 KB
   even after 85 years with five rivals). A broken save never stops the game from starting.
 - `tools/bot.ts` plays whole careers for balance checks:

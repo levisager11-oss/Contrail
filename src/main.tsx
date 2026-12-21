@@ -25,3 +25,5 @@ else {
   initStore();
   render(<App />, document.getElementById("app")!);
 }
+// The logo index.html shows while the code loads.
+document.getElementById("splash")?.remove();
