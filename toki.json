@@ -7,12 +7,10 @@
   "controls_de": "Tippe auf eine Stadt, dann auf „Neue Strecke“ und eine zweite Stadt. Karte ziehen, mit zwei Fingern oder dem Mausrad zoomen. Die Leiste unten öffnet Strecken, Flotte, Geld, Konkurrenz und mehr. Oben rechts: Pause und Tempo. Tastatur: Leertaste pausiert, 1 bis 3 wählen das Tempo, Esc schliesst ein Fenster.",
   "category": "strategy",
   "engine": "TypeScript",
-  "version": "2.0.1",
-  "update_title": "Faster and smoother on phones",
+  "version": "2.0.2",
+  "update_title": "Clearer for screen readers",
   "notes": [
-    "Starts faster: the logo shows at once, and a third less has to load before you can play",
-    "Smoother and easier on the battery: moving and zooming the map takes far less work, phones draw at most 60 pictures a second, and a paused game stops drawing",
-    "Small screens and Toki's small window: every button fits on screen, the guide no longer covers a panel's buttons, and tapping a city no longer presses a button in the panel that opens"
+    "Screen readers now name the buttons of the bar where only their pictures show, as in Toki's small window"
   ],
   "score_order": "high",
   "score_format": "points",
